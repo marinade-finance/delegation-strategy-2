@@ -193,7 +193,7 @@ pub fn collect_releases_info(
         std::io::stdout(),
         &ReleasesSnapshot {
             version: DATA_VERSION,
-            created_at: created_at.to_rfc3339(),
+            created_at: crate::timefmt::rfc3339_offset(created_at),
             releases,
         },
     )?;

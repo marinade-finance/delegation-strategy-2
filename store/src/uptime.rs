@@ -50,7 +50,8 @@ pub async fn store_uptime(
     let snapshot: ValidatorsPerformanceSnapshot = serde_yaml::from_reader(snapshot_file)?;
     let mut validators_with_extended_status: HashSet<String> = HashSet::new();
     let snapshot_epoch: Decimal = snapshot.epoch.into();
-    let snapshot_created_at: DateTime<Utc> = snapshot.created_at.parse().unwrap();
+    let snapshot_created_at: DateTime<Utc> =
+        crate::utils::parse_snapshot_created_at(&snapshot.created_at).unwrap();
     let default_status_end_at = snapshot_created_at
         .checked_add_signed(Duration::minutes(1))
         .unwrap();
@@ -123,7 +124,11 @@ pub async fn store_uptime(
             }
         }
 
-        debug!("found uptime record: {id} {vote_account} {status} {start_at} {end_at}");
+        debug!(
+            "found uptime record: {id} {vote_account} {status} {} {}",
+            collect::timefmt::display_utc(start_at),
+            collect::timefmt::display_utc(end_at)
+        );
     }
 
     let mut query = UpdateQueryCombiner::new(

@@ -206,8 +206,14 @@ async fn a_second_run_updates_the_row_it_already_wrote() {
     // Only `updated_at` moves: the row keeps the run that first wrote it.
     let created_at: chrono::DateTime<chrono::Utc> = rows[0].get("created_at");
     let updated_at: chrono::DateTime<chrono::Utc> = rows[0].get("updated_at");
-    assert_eq!(created_at.to_rfc3339(), "2026-09-09T00:00:00+00:00");
-    assert_eq!(updated_at.to_rfc3339(), "2026-09-10T00:00:00+00:00");
+    assert_eq!(
+        collect::timefmt::rfc3339_offset(created_at),
+        "2026-09-09T00:00:00+00:00"
+    );
+    assert_eq!(
+        collect::timefmt::rfc3339_offset(updated_at),
+        "2026-09-10T00:00:00+00:00"
+    );
 }
 
 #[tokio::test]

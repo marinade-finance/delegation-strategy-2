@@ -225,7 +225,7 @@ pub fn collect_validator_block_rewards_info(
                 epoch: looking_at_epoch,
                 loaded_at_epoch: current_epoch_info.epoch,
                 loaded_at_slot_index: current_epoch_info.slot_index,
-                created_at: created_at.to_string(),
+                created_at: crate::timefmt::display_utc(created_at),
                 block_rewards,
             },
         )?;

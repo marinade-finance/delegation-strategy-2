@@ -32,7 +32,8 @@ pub async fn store_block_rewards(
             anyhow::anyhow!("Failed to parse snapshot block rewards file '{path}': {e}")
         })?;
 
-    let snapshot_created_at: DateTime<Utc> = snapshot.created_at.parse()?;
+    let snapshot_created_at: DateTime<Utc> =
+        crate::utils::parse_snapshot_created_at(&snapshot.created_at)?;
     let snapshot_epoch = Decimal::from(snapshot.epoch);
 
     info!(

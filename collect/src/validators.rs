@@ -430,7 +430,7 @@ pub fn collect_validators_info(
         std::io::stdout(),
         &Snapshot {
             epoch,
-            created_at: created_at.to_string(),
+            created_at: crate::timefmt::display_utc(created_at),
             validators,
         },
     )?;

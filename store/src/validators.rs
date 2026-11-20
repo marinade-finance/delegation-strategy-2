@@ -39,7 +39,8 @@ pub async fn store_validators(
 }
 
 async fn store_snapshot(snapshot: &Snapshot, psql_client: &mut Client) -> anyhow::Result<()> {
-    let snapshot_created_at: DateTime<Utc> = snapshot.created_at.parse().unwrap();
+    let snapshot_created_at: DateTime<Utc> =
+        crate::utils::parse_snapshot_created_at(&snapshot.created_at).unwrap();
     let snapshot_epoch: Decimal = snapshot.epoch.into();
 
     // close_epoch runs once per epoch, so a snapshot landing after it would leave mid-epoch values.

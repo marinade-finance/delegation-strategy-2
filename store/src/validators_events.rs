@@ -30,7 +30,8 @@ pub async fn store_events(
     let snapshot: ValidatorsEventsSnapshot = serde_yaml::from_reader(snapshot_file)
         .map_err(|e| anyhow::anyhow!("Failed to parse snapshot events file '{path}': {e}"))?;
 
-    let snapshot_created_at: DateTime<Utc> = snapshot.created_at.parse()?;
+    let snapshot_created_at: DateTime<Utc> =
+        crate::utils::parse_snapshot_created_at(&snapshot.created_at)?;
 
     info!(
         "Loaded the events snapshot from epoch {}. Snapshot created at {} loaded at epoch {}, slot index {}. {} records.",

@@ -417,7 +417,7 @@ pub fn collect_validators_performance_info(
             epoch,
             epoch_slot: current_epoch_info.slot_index,
             transaction_count: current_epoch_info.transaction_count.unwrap(),
-            created_at: created_at.to_string(),
+            created_at: crate::timefmt::display_utc(created_at),
             slots_per_year: slot_params.slots_per_year,
             cluster_inflation,
             vat_minimum_balance: vat_minimum_balance.map(|minimum| minimum.total()),

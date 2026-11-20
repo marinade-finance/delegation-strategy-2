@@ -57,7 +57,8 @@ pub async fn store_releases(
         snapshot.version
     );
 
-    let snapshot_created_at: DateTime<Utc> = snapshot.created_at.parse()?;
+    let snapshot_created_at: DateTime<Utc> =
+        crate::utils::parse_snapshot_created_at(&snapshot.created_at)?;
     info!(
         "Loaded the snapshot of {} releases, created at {snapshot_created_at}",
         snapshot.releases.len()

@@ -84,6 +84,10 @@ pub fn to_fixed_for_sort(a: f64) -> Option<u64> {
     (scaled >= 0.0 && scaled < u64::MAX as f64).then_some(scaled as u64)
 }
 
+pub fn parse_snapshot_created_at(text: &str) -> Result<DateTime<Utc>, chrono::ParseError> {
+    text.parse()
+}
+
 impl<'a> InsertQueryCombiner<'a> {
     pub fn new(table_name: String, columns: String) -> Self {
         Self {
@@ -2871,6 +2875,51 @@ pub async fn load_validators_aggregated_flat(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn ts(secs: i64, nanos: u32) -> DateTime<Utc> {
+        DateTime::from_timestamp(secs, nanos).unwrap()
+    }
+
+    #[test]
+    fn snapshot_created_at_parses_every_producer_shape() {
+        let cases = [
+            ("2026-07-31 00:00:00 UTC", 1_785_456_000, 0),
+            ("2026-07-31 00:00:00.120 UTC", 1_785_456_000, 120_000_000),
+            ("2026-07-31 00:00:00.123456 UTC", 1_785_456_000, 123_456_000),
+            (
+                "2026-07-31 00:00:00.123456789 UTC",
+                1_785_456_000,
+                123_456_789,
+            ),
+            ("2026-07-31T00:00:00+00:00", 1_785_456_000, 0),
+            ("2026-07-31T00:00:00.120+00:00", 1_785_456_000, 120_000_000),
+            (
+                "2026-07-31T00:00:00.123456+00:00",
+                1_785_456_000,
+                123_456_000,
+            ),
+            (
+                "2026-07-31T00:00:00.123456789+00:00",
+                1_785_456_000,
+                123_456_789,
+            ),
+            ("2026-07-31T00:00:00Z", 1_785_456_000, 0),
+        ];
+        for (text, secs, nanos) in cases {
+            assert_eq!(
+                parse_snapshot_created_at(text).unwrap(),
+                ts(secs, nanos),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn snapshot_created_at_rejects_non_timestamps() {
+        for text in ["", "garbage", "2026-07-31"] {
+            assert!(parse_snapshot_created_at(text).is_err(), "{text}");
+        }
+    }
 
     #[test]
     fn stake_weighted_median_follows_the_stake() {
