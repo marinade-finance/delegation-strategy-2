@@ -1,0 +1,83 @@
+mod common;
+
+use chrono::{DateTime, Utc};
+use common::{migrated_client, skip_without_database};
+
+fn ts(secs: i64, nanos: u32) -> DateTime<Utc> {
+    DateTime::from_timestamp(secs, nanos).unwrap()
+}
+
+fn parts(t: DateTime<Utc>) -> (i64, u32) {
+    (t.timestamp(), t.timestamp_subsec_nanos())
+}
+
+#[tokio::test]
+async fn timestamptz_round_trip_truncates_below_microseconds() {
+    let schema = "ds_test_store_timestamp_roundtrip";
+    if skip_without_database(schema) {
+        return;
+    }
+    let client = migrated_client(schema).await.unwrap();
+
+    let cases = [
+        ((1_785_456_000, 0), (1_785_456_000, 0)),
+        ((1_785_456_000, 123_456_000), (1_785_456_000, 123_456_000)),
+        ((1_785_456_000, 123_456_789), (1_785_456_000, 123_456_000)),
+        ((1_785_456_000, 999_999_999), (1_785_456_000, 999_999_000)),
+        ((1_785_456_000, 500), (1_785_456_000, 0)),
+        ((946_684_799, 999_999_500), (946_684_800, 0)),
+        ((486_432_000, 123_456_100), (486_432_000, 123_457_000)),
+        ((-1, 500_000_000), (-1, 500_000_000)),
+    ];
+    for ((secs, nanos), expected) in cases {
+        let row = client
+            .query_one("SELECT $1::TIMESTAMPTZ", &[&ts(secs, nanos)])
+            .await
+            .unwrap();
+        let read: DateTime<Utc> = row.get(0);
+        assert_eq!(parts(read), expected, "{secs} {nanos}");
+    }
+}
+
+#[tokio::test]
+async fn timestamptz_array_and_null_round_trip() {
+    let schema = "ds_test_store_timestamp_array_roundtrip";
+    if skip_without_database(schema) {
+        return;
+    }
+    let client = migrated_client(schema).await.unwrap();
+
+    let first = ts(1_785_456_000, 123_456_000);
+    let second = ts(-1, 500_000_000);
+    let read = |row: tokio_postgres::Row| -> Vec<Option<(i64, u32)>> {
+        row.get::<_, Vec<Option<DateTime<Utc>>>>(0)
+            .into_iter()
+            .map(|t| t.map(parts))
+            .collect()
+    };
+    let both = vec![Some(parts(first)), Some(parts(second))];
+
+    let owned: Vec<DateTime<Utc>> = vec![first, second];
+    let row = client
+        .query_one("SELECT $1::TIMESTAMPTZ[]", &[&owned])
+        .await
+        .unwrap();
+    assert_eq!(read(row), both);
+
+    let borrowed: Vec<&DateTime<Utc>> = vec![&first, &second];
+    let row = client
+        .query_one("SELECT $1::TIMESTAMPTZ[]", &[&borrowed])
+        .await
+        .unwrap();
+    assert_eq!(read(row), both);
+
+    let optional: Vec<Option<&DateTime<Utc>>> = vec![Some(&first), None, Some(&second)];
+    let row = client
+        .query_one("SELECT $1::TIMESTAMPTZ[]", &[&optional])
+        .await
+        .unwrap();
+    assert_eq!(
+        read(row),
+        vec![Some(parts(first)), None, Some(parts(second))]
+    );
+}
