@@ -1530,4 +1530,348 @@ mod tests {
         .unwrap();
         assert_eq!(node["children"][0], combo);
     }
+
+    fn ts(secs: i64, nanos: u32) -> DateTime<Utc> {
+        DateTime::from_timestamp(secs, nanos).unwrap()
+    }
+
+    const TS_120: &str = "2026-07-31T00:00:00.120Z";
+
+    fn t120() -> DateTime<Utc> {
+        ts(1_785_456_000, 120_000_000)
+    }
+
+    fn assert_fields<T: Serialize>(record: &T, fields: &[&str]) {
+        let value = serde_json::to_value(record).unwrap();
+        for field in fields {
+            assert_eq!(value[field], TS_120, "{field}");
+        }
+    }
+
+    fn assert_null_fields<T: Serialize>(record: &T, fields: &[&str]) {
+        let value = serde_json::to_value(record).unwrap();
+        for field in fields {
+            assert_eq!(value[field], serde_json::Value::Null, "{field}");
+        }
+    }
+
+    fn version_record(created_at: DateTime<Utc>) -> VersionRecord {
+        VersionRecord {
+            epoch: 1,
+            version: None,
+            client_id: None,
+            client_name: "Unknown".to_string(),
+            client_label: "Unknown".to_string(),
+            client_vendor: None,
+            client_lineage: None,
+            client_id_raw: None,
+            feature_set: None,
+            shred_version: None,
+            created_at,
+        }
+    }
+
+    #[test]
+    fn timestamps_serialize_with_chrono_fraction_widths() {
+        let cases = [
+            (1_785_456_000, 0, "2026-07-31T00:00:00Z"),
+            (1_785_456_000, 1, "2026-07-31T00:00:00.000000001Z"),
+            (1_785_456_000, 100_000_000, "2026-07-31T00:00:00.100Z"),
+            (1_785_456_000, 120_000_000, "2026-07-31T00:00:00.120Z"),
+            (1_785_456_000, 123_000_000, "2026-07-31T00:00:00.123Z"),
+            (1_785_456_000, 123_400_000, "2026-07-31T00:00:00.123400Z"),
+            (1_785_456_000, 123_456_000, "2026-07-31T00:00:00.123456Z"),
+            (1_785_456_000, 123_456_700, "2026-07-31T00:00:00.123456700Z"),
+            (1_785_456_000, 123_456_789, "2026-07-31T00:00:00.123456789Z"),
+            (0, 0, "1970-01-01T00:00:00Z"),
+            (-1, 500_000_000, "1969-12-31T23:59:59.500Z"),
+        ];
+        for (secs, nanos, expected) in cases {
+            let value = serde_json::to_value(version_record(ts(secs, nanos))).unwrap();
+            assert_eq!(value["created_at"], expected, "{secs} {nanos}");
+        }
+    }
+
+    #[test]
+    fn validator_stats_and_record_timestamps_keep_trailing_zeros() {
+        let stats = ValidatorEpochStats {
+            epoch_start_at: Some(t120()),
+            epoch_end_at: Some(t120()),
+            ..Default::default()
+        };
+        assert_fields(&stats, &["epoch_start_at", "epoch_end_at"]);
+        assert_null_fields(
+            &ValidatorEpochStats::default(),
+            &["epoch_start_at", "epoch_end_at"],
+        );
+
+        let record = ValidatorRecord {
+            start_date: Some(t120()),
+            ..Default::default()
+        };
+        assert_fields(&record, &["start_date"]);
+        assert_null_fields(&ValidatorRecord::default(), &["start_date"]);
+    }
+
+    #[test]
+    fn uptime_and_incident_timestamps_keep_trailing_zeros() {
+        let uptime = UptimeRecord {
+            epoch: 1,
+            epoch_start_at: t120(),
+            epoch_end_at: t120(),
+            status: "UP".to_string(),
+            start_at: t120(),
+            end_at: t120(),
+        };
+        assert_fields(
+            &uptime,
+            &["epoch_start_at", "epoch_end_at", "start_at", "end_at"],
+        );
+
+        let block_production = BlockProductionDetail {
+            leader_slots: 1,
+            blocks_produced: 1,
+            missed_slots: 0,
+            skip_rate: 0.0,
+            cluster_skip_rate: 0.0,
+            threshold: 0.0,
+            counts_as_incident: false,
+        };
+        assert_fields(
+            &IncidentRecord::Downtime {
+                epoch: 1,
+                start_at: t120(),
+                end_at: t120(),
+                downtime_seconds: 1,
+                block_production: None,
+            },
+            &["start_at", "end_at"],
+        );
+        assert_fields(
+            &IncidentRecord::BlockProduction {
+                epoch: 1,
+                epoch_start_at: t120(),
+                epoch_end_at: t120(),
+                block_production,
+            },
+            &["epoch_start_at", "epoch_end_at"],
+        );
+        assert_fields(
+            &IncidentRecord::CommissionSpike {
+                epoch: 1,
+                commission_before: 5,
+                commission_after: 100,
+                changed_at: t120(),
+                epoch_slot: 1,
+            },
+            &["changed_at"],
+        );
+        assert_fields(
+            &IncidentRecord::Sandwich {
+                first_epoch: 1,
+                last_epoch: 1,
+                epoch_start_at: t120(),
+                epoch_end_at: t120(),
+                peak_epoch: 1,
+                blocks_produced: 1,
+                blocks_with_sandwiches: 1,
+                sandwich_rate_30d: 1.0,
+                sandwich_rate_60d: None,
+                cluster_median_rate: 1.0,
+                threshold: 1.0,
+            },
+            &["epoch_start_at", "epoch_end_at"],
+        );
+        assert_fields(
+            &IncidentRecord::RunningLateClientVersion {
+                epoch: 1,
+                epoch_start_at: t120(),
+                epoch_end_at: t120(),
+                version: "4.1.0".to_string(),
+                client_lineage: "agave".to_string(),
+                newer_stake_share: 0.0,
+                newer_version_stake_shares: Vec::new(),
+            },
+            &["epoch_start_at", "epoch_end_at"],
+        );
+    }
+
+    #[test]
+    fn version_and_release_timestamps_keep_trailing_zeros() {
+        assert_fields(&version_record(t120()), &["created_at"]);
+
+        let release = |released_at| ReleaseRecord {
+            client_lineage: "agave".to_string(),
+            client_version: "4.2.2".to_string(),
+            available_epoch: None,
+            released_at,
+            release_url: None,
+            updated_at: t120(),
+        };
+        assert_fields(&release(Some(t120())), &["released_at", "updated_at"]);
+        assert_null_fields(&release(None), &["released_at"]);
+
+        let client_release = ClientRelease {
+            released_at: Some(t120()),
+            ..Default::default()
+        };
+        assert_fields(&client_release, &["released_at"]);
+        assert_null_fields(&ClientRelease::default(), &["released_at"]);
+    }
+
+    #[test]
+    fn epoch_record_timestamps_keep_trailing_zeros() {
+        let event = |epoch_end_at| EventEpochRecord {
+            epoch: 1,
+            epoch_end_at,
+            performance: None,
+            uptime_pct: None,
+            downtime: None,
+            settlements: Vec::new(),
+        };
+        assert_fields(&event(Some(t120())), &["epoch_end_at"]);
+        assert_null_fields(&event(None), &["epoch_end_at"]);
+
+        let commission = CommissionRecord {
+            epoch: 1,
+            epoch_start_at: t120(),
+            epoch_end_at: t120(),
+            epoch_slot: 1,
+            commission: 5,
+            created_at: t120(),
+        };
+        assert_fields(
+            &commission,
+            &["epoch_start_at", "epoch_end_at", "created_at"],
+        );
+
+        let take_rate = |at| TakeRateRecord {
+            epoch: 1,
+            epoch_start_at: at,
+            epoch_end_at: at,
+            realized_take_rate: 0.0,
+            expected_take_rate: None,
+            created_at: t120(),
+        };
+        assert_fields(
+            &take_rate(Some(t120())),
+            &["epoch_start_at", "epoch_end_at", "created_at"],
+        );
+        assert_null_fields(&take_rate(None), &["epoch_start_at", "epoch_end_at"]);
+
+        let rugger = RuggerRecord {
+            epochs: Vec::new(),
+            occurrences: 0,
+            observed_commissions: Vec::new(),
+            min_commissions: Vec::new(),
+            created_at: t120(),
+        };
+        assert_fields(&rugger, &["created_at"]);
+
+        let history = |at| GroupHistoryEpoch {
+            epoch: 1,
+            epoch_start_at: at,
+            epoch_end_at: at,
+            total_stake: Decimal::ZERO,
+            stake_share: 0.0,
+            validator_count: 0,
+            net_apy: None,
+            take_rate: None,
+            expected_take_rate: None,
+        };
+        assert_fields(&history(Some(t120())), &["epoch_start_at", "epoch_end_at"]);
+        assert_null_fields(&history(None), &["epoch_start_at", "epoch_end_at"]);
+
+        let aggregated = |epoch_start_date| ValidatorsAggregated {
+            epoch: 1,
+            epoch_start_date,
+            avg_marinade_score: None,
+            avg_apy: None,
+        };
+        assert_fields(&aggregated(Some(t120())), &["epoch_start_date"]);
+        assert_null_fields(&aggregated(None), &["epoch_start_date"]);
+    }
+
+    #[test]
+    fn scoring_timestamps_keep_trailing_zeros() {
+        let score = ValidatorScoreRecord {
+            vote_account: "vote".to_string(),
+            score: 0.0,
+            rank: 1,
+            vemnde_votes: 0,
+            msol_votes: 0,
+            ui_hints: Vec::new(),
+            component_scores: Vec::new(),
+            component_ranks: Vec::new(),
+            component_values: Vec::new(),
+            eligible_stake_algo: false,
+            eligible_stake_vemnde: false,
+            eligible_stake_msol: false,
+            target_stake_algo: 0,
+            target_stake_vemnde: 0,
+            target_stake_msol: 0,
+            scoring_run_id: 1,
+            created_at: t120(),
+        };
+        assert_fields(&score, &["created_at"]);
+
+        let score_v2 = ValidatorScoreV2Record {
+            vote_account: "vote".to_string(),
+            score: 0.0,
+            rank: 1,
+            vemnde_votes: 0.0,
+            msol_votes: 0.0,
+            ui_hints: Vec::new(),
+            component_scores: Vec::new(),
+            eligible_stake_algo: false,
+            eligible_stake_vemnde: false,
+            eligible_stake_msol: false,
+            target_stake_algo: 0.0,
+            target_stake_vemnde: 0.0,
+            target_stake_msol: 0.0,
+            scoring_run_id: 1,
+            created_at: t120(),
+        };
+        assert_fields(&score_v2, &["created_at"]);
+
+        let run = ScoringRunRecord {
+            scoring_run_id: Decimal::ONE,
+            created_at: t120(),
+            epoch: 1,
+            components: Vec::new(),
+            component_weights: Vec::new(),
+            ui_id: "1".to_string(),
+        };
+        assert_fields(&run, &["created_at"]);
+    }
+
+    #[test]
+    fn score_v2_created_at_decodes() {
+        let cases = [
+            ("2024-12-05T07:01:30.288Z", 1_733_382_090, 288_000_000),
+            ("2026-01-02T03:04:05Z", 1_767_323_045, 0),
+            ("2026-01-02T03:04:05.123456Z", 1_767_323_045, 123_456_000),
+        ];
+        for (text, secs, nanos) in cases {
+            let json = serde_json::json!({
+                "vote_account": "vote",
+                "score": 0.9,
+                "rank": 1,
+                "vemnde_votes": 0,
+                "msol_votes": 0,
+                "ui_hints": [],
+                "component_scores": [],
+                "eligible_stake_algo": true,
+                "eligible_stake_vemnde": true,
+                "eligible_stake_msol": true,
+                "target_stake_algo": 0,
+                "target_stake_vemnde": 0,
+                "target_stake_msol": 0,
+                "scoring_run_id": 293,
+                "created_at": text,
+            });
+            let record: ValidatorScoreV2Record = serde_json::from_value(json).unwrap();
+            assert_eq!(record.created_at, ts(secs, nanos), "{text}");
+        }
+    }
 }

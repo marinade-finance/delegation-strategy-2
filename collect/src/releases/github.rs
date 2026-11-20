@@ -139,3 +139,25 @@ impl ReleaseFetcher for GithubFetcher {
         Ok(entries)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ts(secs: i64, nanos: u32) -> DateTime<Utc> {
+        DateTime::from_timestamp(secs, nanos).unwrap()
+    }
+
+    #[test]
+    fn github_published_at_decodes() {
+        let releases: Vec<GithubRelease> = serde_json::from_str(
+            r#"[
+                {"tag_name": "v2.0.0", "published_at": "2024-01-01T00:00:00Z", "draft": false, "html_url": null},
+                {"tag_name": "v2.0.1", "published_at": null, "draft": false, "html_url": null}
+            ]"#,
+        )
+        .unwrap();
+        assert_eq!(releases[0].published_at, Some(ts(1_704_067_200, 0)));
+        assert_eq!(releases[1].published_at, None);
+    }
+}

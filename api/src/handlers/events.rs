@@ -91,3 +91,54 @@ pub async fn handler(
         StatusCode::OK,
     ))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ts(secs: i64, nanos: u32) -> DateTime<Utc> {
+        DateTime::from_timestamp(secs, nanos).unwrap()
+    }
+
+    async fn query(path: &str) -> Result<Option<DateTime<Utc>>, warp::Rejection> {
+        warp::test::request()
+            .path(path)
+            .filter(&warp::query::<QueryParams>())
+            .await
+            .map(|params| params.query_from_date)
+    }
+
+    #[tokio::test]
+    async fn query_from_date_decodes_like_chrono() {
+        let accepted = [
+            (
+                "/?query_from_date=2024-01-01T00:00:00Z",
+                ts(1_704_067_200, 0),
+            ),
+            (
+                "/?query_from_date=2024-01-01T00:00:00.123Z",
+                ts(1_704_067_200, 123_000_000),
+            ),
+            (
+                "/?query_from_date=2024-01-01T00:00:00%2B00:00",
+                ts(1_704_067_200, 0),
+            ),
+            (
+                "/?query_from_date=2024-01-01T02:00:00%2B02:00",
+                ts(1_704_067_200, 0),
+            ),
+        ];
+        for (path, expected) in accepted {
+            assert_eq!(query(path).await.unwrap(), Some(expected), "{path}");
+        }
+        assert_eq!(query("/?").await.unwrap(), None);
+
+        for path in [
+            "/?query_from_date=2024-01-01",
+            "/?query_from_date=garbage",
+            "/?query_from_date=",
+        ] {
+            assert!(query(path).await.is_err(), "{path}");
+        }
+    }
+}

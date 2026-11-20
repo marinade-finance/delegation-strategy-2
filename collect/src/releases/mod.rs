@@ -205,6 +205,60 @@ pub fn collect_releases_info(
 mod tests {
     use super::*;
 
+    fn ts(secs: i64, nanos: u32) -> DateTime<Utc> {
+        DateTime::from_timestamp(secs, nanos).unwrap()
+    }
+
+    fn entry(released_at: Option<DateTime<Utc>>) -> ReleaseEntry {
+        ReleaseEntry {
+            client_lineage: "agave".to_string(),
+            client_version: "4.2.2".parse().unwrap(),
+            released_at,
+            sfdp_floor_epoch: None,
+            feature_gate_epoch: None,
+            release_url: None,
+            source: ReleaseSource::Github,
+        }
+    }
+
+    const YAML_CASES: [(Option<(i64, u32)>, &str); 3] = [
+        (
+            Some((1_785_456_000, 0)),
+            "---\nclient_lineage: agave\nclient_version: 4.2.2\nreleased_at: \"2026-07-31T00:00:00Z\"\nsfdp_floor_epoch: ~\nfeature_gate_epoch: ~\nrelease_url: ~\nsource: github\n",
+        ),
+        (
+            Some((1_785_456_000, 120_000_000)),
+            "---\nclient_lineage: agave\nclient_version: 4.2.2\nreleased_at: \"2026-07-31T00:00:00.120Z\"\nsfdp_floor_epoch: ~\nfeature_gate_epoch: ~\nrelease_url: ~\nsource: github\n",
+        ),
+        (
+            None,
+            "---\nclient_lineage: agave\nclient_version: 4.2.2\nreleased_at: ~\nsfdp_floor_epoch: ~\nfeature_gate_epoch: ~\nrelease_url: ~\nsource: github\n",
+        ),
+    ];
+
+    #[test]
+    fn release_entry_yaml_keeps_chrono_timestamp_text() {
+        for (released_at, expected) in YAML_CASES {
+            let released_at = released_at.map(|(secs, nanos)| ts(secs, nanos));
+            assert_eq!(
+                serde_yaml::to_string(&entry(released_at)).unwrap(),
+                expected
+            );
+        }
+    }
+
+    #[test]
+    fn release_entry_yaml_round_trips() {
+        for (released_at, yaml) in YAML_CASES {
+            let parsed: ReleaseEntry = serde_yaml::from_str(yaml).unwrap();
+            assert_eq!(
+                parsed.released_at,
+                released_at.map(|(secs, nanos)| ts(secs, nanos)),
+                "{yaml}"
+            );
+        }
+    }
+
     #[test]
     fn lineage_splits_on_the_numbering_scheme() {
         let lineage = |text: &str| firedancer_lineage(&text.parse().unwrap());

@@ -170,6 +170,43 @@ pub async fn handler(
 mod tests {
     use super::*;
 
+    fn ts(secs: i64, nanos: u32) -> DateTime<Utc> {
+        DateTime::from_timestamp(secs, nanos).unwrap()
+    }
+
+    #[test]
+    #[allow(deprecated)]
+    fn score_breakdown_created_at_keeps_chrono_timestamp_text() {
+        let breakdown = ScoreBreakdown {
+            vote_account: "vote".to_string(),
+            score: 0.0,
+            min_score_eligible_algo: None,
+            rank: 1,
+            ui_hints: Vec::new(),
+            vemnde_votes: 0,
+            msol_votes: 0,
+            component_scores: Vec::new(),
+            component_ranks: Vec::new(),
+            component_values: Vec::new(),
+            component_weights: Vec::new(),
+            components: Vec::new(),
+            eligible_stake_algo: false,
+            eligible_stake_vemnde: false,
+            eligible_stake_mnde: false,
+            eligible_stake_msol: false,
+            target_stake_algo: 0,
+            target_stake_vemnde: 0,
+            target_stake_mnde: 0,
+            target_stake_msol: 0,
+            scoring_run_id: 1,
+            created_at: ts(1_785_456_000, 120_000_000),
+            epoch: 1,
+            ui_id: "1".to_string(),
+        };
+        let value = serde_json::to_value(breakdown).unwrap();
+        assert_eq!(value["created_at"], "2026-07-31T00:00:00.120Z");
+    }
+
     fn scores(records: Vec<(&str, f64, u64)>) -> HashMap<String, ValidatorScoreRecord> {
         records
             .into_iter()

@@ -60,6 +60,24 @@ pub fn group_history_reply(
 mod tests {
     use super::*;
 
+    fn ts(secs: i64, nanos: u32) -> DateTime<Utc> {
+        DateTime::from_timestamp(secs, nanos).unwrap()
+    }
+
+    #[test]
+    fn net_apy_updated_at_keeps_chrono_timestamp_text() {
+        let history = || GroupHistory {
+            name: "OVH".to_string(),
+            current_epoch: Some(100),
+            epochs: Vec::new(),
+        };
+        let response = group_history_response(history(), 1, Some(ts(1_785_456_000, 120_000_000)));
+        let value = serde_json::to_value(response).unwrap();
+        assert_eq!(value["net_apy_updated_at"], "2026-07-31T00:00:00.120Z");
+        let value = serde_json::to_value(group_history_response(history(), 1, None)).unwrap();
+        assert_eq!(value["net_apy_updated_at"], serde_json::Value::Null);
+    }
+
     #[test]
     fn epochs_default_to_the_whole_cached_window() {
         assert_eq!(history_epochs(None), Ok(DEFAULT_CACHE_EPOCHS as usize));

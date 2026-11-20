@@ -767,6 +767,31 @@ pub async fn handler(
 mod tests {
     use super::*;
     use std::collections::HashMap;
+
+    fn ts(secs: i64, nanos: u32) -> DateTime<Utc> {
+        DateTime::from_timestamp(secs, nanos).unwrap()
+    }
+
+    #[test]
+    fn updated_at_fields_keep_chrono_timestamp_text() {
+        let response = |at| ResponseValidators {
+            validators: Vec::new(),
+            validators_aggregated: Vec::new(),
+            operators: None,
+            total_activated_stake: None,
+            current_epoch: None,
+            total_count: 0,
+            bond_flags_updated_at: at,
+            net_apy_updated_at: at,
+            vat_minimum_balances: BTreeMap::new(),
+        };
+        let value = serde_json::to_value(response(Some(ts(1_785_456_000, 120_000_000)))).unwrap();
+        assert_eq!(value["bond_flags_updated_at"], "2026-07-31T00:00:00.120Z");
+        assert_eq!(value["net_apy_updated_at"], "2026-07-31T00:00:00.120Z");
+        let value = serde_json::to_value(response(None)).unwrap();
+        assert_eq!(value["bond_flags_updated_at"], serde_json::Value::Null);
+        assert_eq!(value["net_apy_updated_at"], serde_json::Value::Null);
+    }
     use store::dto::{
         client_label, client_lineage, client_vendor, IncidentRecord, ValidatorEpochStats,
         ValidatorWarning, UNKNOWN_CLIENT_NAME,
