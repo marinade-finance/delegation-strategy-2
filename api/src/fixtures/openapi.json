@@ -1,0 +1,5384 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Marinade's Delegation Strategy API",
+    "description": "This API serves data about validators and their performance.",
+    "license": {
+      "name": "Apache License, Version 2.0",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0"
+    },
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/admin/metrics": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "Push workflow metrics",
+        "parameters": [
+          {
+            "name": "job_scheduled",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "job_success",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "job_error",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "prepare_scoring_duration",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "apply_scoring_duration",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseAdminWorkflowMetrics"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/blacklist": {
+      "get": {
+        "tags": [
+          "Scoring"
+        ],
+        "operationId": "Blacklist",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Blacklist"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The legacy list is not imported yet; serving part of the list would unlist the rest"
+          }
+        }
+      }
+    },
+    "/blacklist.csv": {
+      "get": {
+        "tags": [
+          "Scoring"
+        ],
+        "operationId": "Blacklist as CSV",
+        "responses": {
+          "200": {
+            "description": "`vote_account,code` per active row",
+            "content": {
+              "text/csv": {}
+            }
+          },
+          "503": {
+            "description": "The legacy list is not imported yet; serving part of the list would unlist the rest"
+          }
+        }
+      }
+    },
+    "/clients": {
+      "get": {
+        "tags": [
+          "Validators"
+        ],
+        "operationId": "List clients",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "description": "Case-insensitive text search. A client is kept when its own name matches or one of its\nblock engines does, and its block engines are then served whole.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "order_field",
+            "in": "query",
+            "description": "Orders the clients, and the block engines inside each one by the same column.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/OrderField"
+            }
+          },
+          {
+            "name": "order_direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/OrderDirection"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Applies to the clients only; a client always arrives with all of its block engines.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseClients"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clients/history": {
+      "get": {
+        "tags": [
+          "Validators"
+        ],
+        "description": "Per-epoch stake, stake share, net APY and take rate of one `/clients` group (`level=lineage` or `label`), newest epoch first.",
+        "operationId": "Get client history",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ClientLevel"
+            }
+          },
+          {
+            "name": "epochs",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseGroupHistory"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "epochs is 0 or above 90, or level is not lineage or label"
+          },
+          "404": {
+            "description": "No client group with that key at that level"
+          }
+        }
+      }
+    },
+    "/cluster-stats": {
+      "get": {
+        "tags": [
+          "General"
+        ],
+        "operationId": "Show cluster stats",
+        "parameters": [
+          {
+            "name": "epochs",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseClusterStats"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/docs": {
+      "get": {
+        "tags": [
+          "General"
+        ],
+        "operationId": "Docs",
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/global-unstake-hints": {
+      "get": {
+        "tags": [
+          "Scoring"
+        ],
+        "operationId": "List global unstake hints",
+        "parameters": [
+          {
+            "name": "epoch",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseGlobalUnstakeHints"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "tags": [
+          "General"
+        ],
+        "operationId": "Liveness",
+        "responses": {
+          "200": {
+            "description": "Process is serving requests"
+          }
+        }
+      }
+    },
+    "/jito": {
+      "get": {
+        "tags": [
+          "Last Jito Rewards Info"
+        ],
+        "operationId": "List last Jito Rewards Info",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseJito"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mev": {
+      "get": {
+        "tags": [
+          "Last Jito MEV Info (DEPRECATED)"
+        ],
+        "operationId": "List last Jito MEV Info",
+        "responses": {
+          "200": {
+            "description": "DEPRECATED: use /jito endpoint instead",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseJitoMev"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/providers": {
+      "get": {
+        "tags": [
+          "Validators"
+        ],
+        "operationId": "List providers",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "description": "Case-insensitive text search over the provider name.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "order_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/OrderField"
+            }
+          },
+          {
+            "name": "order_direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/OrderDirection"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseProviders"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/providers/history": {
+      "get": {
+        "tags": [
+          "Validators"
+        ],
+        "description": "Per-epoch stake, stake share, net APY and take rate of one `/providers` group, newest epoch first.",
+        "operationId": "Get provider history",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "description": "A `/providers` key. Mutually exclusive with `asn`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "asn",
+            "in": "query",
+            "description": "Any ASN a `/providers` row lists, followed across renames. Mutually exclusive with `key`.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "epochs",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseGroupHistory"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "epochs is 0 or above 90, or not exactly one of key / asn"
+          },
+          "404": {
+            "description": "No provider with that key or ASN"
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "tags": [
+          "General"
+        ],
+        "operationId": "Readiness",
+        "responses": {
+          "200": {
+            "description": "All caches loaded"
+          },
+          "503": {
+            "description": "Cache warmup has not finished"
+          }
+        }
+      }
+    },
+    "/releases": {
+      "get": {
+        "tags": [
+          "Validators"
+        ],
+        "description": "Mainnet client releases and the two version floors, as three lists: what was published (`releases`), what the Solana Foundation Delegation Program required (`sfdp_floors`), and what the cluster's feature gates required (`feature_gate_floors`).",
+        "operationId": "List client releases",
+        "parameters": [
+          {
+            "name": "client",
+            "in": "query",
+            "description": "Client lineage, e.g. `agave` or `frankendancer`. An unknown one serves an empty list.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "since_epoch",
+            "in": "query",
+            "description": "Lower-bound epoch, inclusive. Each list is filtered on its own epoch.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "order_direction",
+            "in": "query",
+            "description": "Orders `releases` by publish time and both floor lists by the epoch they took effect.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/OrderDirection"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseReleases"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Failed to fetch records"
+          }
+        }
+      }
+    },
+    "/reports/commission-changes": {
+      "get": {
+        "tags": [
+          "Validators"
+        ],
+        "operationId": "List commission change reports",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseCommissionChanges"
+                }
+              }
+            }
+          }
+        },
+        "deprecated": true
+      }
+    },
+    "/reports/staking": {
+      "get": {
+        "tags": [
+          "Scoring"
+        ],
+        "operationId": "Show planned stakes",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseReportStaking"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rewards": {
+      "get": {
+        "tags": [
+          "Rewards"
+        ],
+        "operationId": "List rewards",
+        "parameters": [
+          {
+            "name": "epochs",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseRewards"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/static/config": {
+      "get": {
+        "tags": [
+          "General"
+        ],
+        "operationId": "Show configuration of the API",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseConfig"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/static/glossary.md": {
+      "get": {
+        "tags": [
+          "General"
+        ],
+        "operationId": "Glossary",
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/unstake-hints": {
+      "get": {
+        "tags": [
+          "Scoring"
+        ],
+        "operationId": "List unstake hints",
+        "parameters": [
+          {
+            "name": "epoch",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseUnstakeHints"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/validators": {
+      "get": {
+        "tags": [
+          "Validators"
+        ],
+        "operationId": "List validators",
+        "parameters": [
+          {
+            "name": "epochs",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "description": "Text search over validator name, vote account and identity. To also search other\nproperties (datacenter location), set `search_properties=true`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "query_from_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "query_vote_accounts",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "query_identities",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "order_field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/OrderField"
+            }
+          },
+          {
+            "name": "order_direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/OrderDirection"
+            }
+          },
+          {
+            "name": "query_superminority",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "query_score",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "query_marinade_stake",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "query_with_names",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "query_sfdp",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "query_incident_free",
+            "in": "query",
+            "description": "`true` keeps the validators whose `incidents` array comes back empty, `false` the rest. Shaped by incident related query options.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "query_incident_types",
+            "in": "query",
+            "description": "Comma-separated incident types to serve: `Downtime`, `BlockProduction`, `CommissionSpike`, `RunningLateClientVersion`, `Sandwich` (defaults to just `Downtime`).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_incident_downtime_seconds",
+            "in": "query",
+            "description": "Minimum downtime in seconds for a `DOWN` interval to read as an incident. Shorter intervals are restart noise, and reach neither the `incidents` array nor `order_field=incidents` nor `query_incident_free`. Only applies to the downtime incident type.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "min_incident_missed_slots",
+            "in": "query",
+            "description": "Minimum missed leader slots for a skipped epoch to read as an incident. Defaults to 4, minimum 4.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "min_incident_leader_slots",
+            "in": "query",
+            "description": "Minimum leader slots an epoch needs before its block production is judged. Defaults to 64, minimum 64.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "min_incident_sandwich_rate",
+            "in": "query",
+            "description": "Minimum 30-day sandwich rate in percent. Only raises the bar.",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "incident_window_epochs",
+            "in": "query",
+            "description": "Epochs back the `incidents` array reaches, counting the newest reported epoch itself. Defaults to 90; above 90 — the whole window the cache holds — answers 400. Unrelated to `epochs`, which sizes `epoch_stats`.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "query_verified",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "query_protected",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "query_flagged",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "query_provider",
+            "in": "query",
+            "description": "Exact, case-insensitive match on a `key` from `/providers`. `Unknown` selects the validators with no recorded provider.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "query_client",
+            "in": "query",
+            "description": "Exact, case-insensitive match on a `key` from `/clients`. `Unknown` selects the validators with no recorded client.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "query_block_engine",
+            "in": "query",
+            "description": "A vendor slug from `block_engine_vendors`, such as `bam`. `none` takes the validators running no block engine. Case-insensitive. Pair it with `query_client` to address one `/clients` child row.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search_properties",
+            "in": "query",
+            "description": "When true, `query` also matches datacenter location fields (country, city) in addition to\nvalidator name, vote account and identity.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "with_operator_groups",
+            "in": "query",
+            "description": "`true` groups the validators into operator blocks, returns the `operators` aggregates beside them, and pages over those top-level rows rather than validators.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseValidators"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/validators/block-rewards": {
+      "get": {
+        "tags": [
+          "Validators Block Rewards"
+        ],
+        "operationId": "List last validators block rewards",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseValidatorsBlockRewards"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/validators/flat": {
+      "get": {
+        "tags": [
+          "Scoring"
+        ],
+        "operationId": "List aggregated validators",
+        "parameters": [
+          {
+            "name": "epochs",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "last_epoch",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/validators/quality": {
+      "get": {
+        "tags": [
+          "Validators"
+        ],
+        "operationId": "List validator quality data",
+        "parameters": [
+          {
+            "name": "epoch",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseValidatorsQuality"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/validators/score-breakdown": {
+      "get": {
+        "tags": [
+          "Scoring"
+        ],
+        "operationId": "Show last score breakdown for a validator",
+        "parameters": [
+          {
+            "name": "query_vote_account",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseScoreBreakdown"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/validators/score-breakdowns": {
+      "get": {
+        "tags": [
+          "Scoring"
+        ],
+        "operationId": "Show score breakdowns for a validator for a certain period of time",
+        "parameters": [
+          {
+            "name": "query_from_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "query_vote_account",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseScoreBreakdowns"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/validators/scores": {
+      "get": {
+        "tags": [
+          "Scoring"
+        ],
+        "operationId": "List last scores for all validators",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseScores"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/validators/{vote_account}/commissions": {
+      "get": {
+        "tags": [
+          "Validators"
+        ],
+        "operationId": "List commission changes",
+        "parameters": [
+          {
+            "name": "vote_account",
+            "in": "path",
+            "description": "Vote account or identity of the validator",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "query_from_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseCommissions"
+                }
+              }
+            }
+          }
+        },
+        "deprecated": true
+      }
+    },
+    "/validators/{vote_account}/events": {
+      "get": {
+        "tags": [
+          "Validators"
+        ],
+        "description": "Per-epoch performance, downtime and PSR settlement events for a validator. `settlements[].reason` / `.meta` are raw upstream JSON.",
+        "operationId": "List per-epoch validator events",
+        "parameters": [
+          {
+            "name": "vote_account",
+            "in": "path",
+            "description": "Vote account or identity of the validator",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "query_from_epoch",
+            "in": "query",
+            "description": "Lower-bound epoch (inclusive). Mutually exclusive with `query_from_date`. Defaults to the last 90 epochs.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "query_from_date",
+            "in": "query",
+            "description": "Lower-bound date (RFC3339), resolved to the first epoch ending on/after it. Mutually exclusive with `query_from_epoch`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseEvents"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query params (query_from_epoch / query_from_date are mutually exclusive, or query_from_date is outside the recorded epoch range)"
+          },
+          "404": {
+            "description": "No validator found for the given vote account or identity"
+          },
+          "500": {
+            "description": "Failed to fetch records"
+          }
+        }
+      }
+    },
+    "/validators/{vote_account}/take-rates": {
+      "get": {
+        "tags": [
+          "Validators"
+        ],
+        "description": "Take rate per epoch for a validator. Returns the whole stored history unless bounded by a query parameter. `epoch_start_at` and `epoch_end_at` are null for epochs whose boundaries are not recorded.",
+        "operationId": "List take rate history",
+        "parameters": [
+          {
+            "name": "vote_account",
+            "in": "path",
+            "description": "Vote account or identity of the validator",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "query_from_epoch",
+            "in": "query",
+            "description": "Lower-bound epoch (inclusive). Mutually exclusive with `query_from_date`.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "query_from_date",
+            "in": "query",
+            "description": "Lower-bound date (RFC3339), resolved to the first epoch ending on/after it. Mutually exclusive with `query_from_epoch`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseTakeRates"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Both query parameters given, or query_from_date outside the recorded epoch range"
+          },
+          "404": {
+            "description": "No validator found for the given vote account or identity"
+          },
+          "500": {
+            "description": "Failed to fetch records"
+          }
+        }
+      }
+    },
+    "/validators/{vote_account}/uptimes": {
+      "get": {
+        "tags": [
+          "Validators"
+        ],
+        "operationId": "List uptimes",
+        "parameters": [
+          {
+            "name": "vote_account",
+            "in": "path",
+            "description": "Vote account or identity of the validator",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "query_from_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseUptimes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/validators/{vote_account}/versions": {
+      "get": {
+        "tags": [
+          "Validators"
+        ],
+        "operationId": "List versions of a validator",
+        "parameters": [
+          {
+            "name": "vote_account",
+            "in": "path",
+            "description": "Vote account or identity of the validator",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseVersions"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Blacklist": {
+        "type": "object",
+        "required": [
+          "rows",
+          "exempt"
+        ],
+        "properties": {
+          "exempt": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlacklistExempt"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlacklistRow"
+            }
+          }
+        }
+      },
+      "BlacklistExempt": {
+        "type": "object",
+        "required": [
+          "vote_account",
+          "rule"
+        ],
+        "properties": {
+          "rule": {
+            "type": "string",
+            "description": "`all`, `sandwich`, `slow_slots` or `legacy`."
+          },
+          "until_epoch": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Listings whose code names this epoch or an earlier one are exempt; absent for as long as\nthe entry exists.",
+            "minimum": 0
+          },
+          "vote_account": {
+            "type": "string"
+          }
+        }
+      },
+      "BlacklistRow": {
+        "type": "object",
+        "required": [
+          "vote_account",
+          "source",
+          "code"
+        ],
+        "properties": {
+          "auction_epoch": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The SAM auction that listed the account, for `source = auction`.",
+            "minimum": 0
+          },
+          "code": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "description": "`legacy`, `manual` or `auction`."
+          },
+          "vote_account": {
+            "type": "string"
+          }
+        }
+      },
+      "BlockProductionDetail": {
+        "type": "object",
+        "description": "What a validator produced of its leader slots in one epoch, and the bar it was held to.",
+        "required": [
+          "leader_slots",
+          "blocks_produced",
+          "missed_slots",
+          "skip_rate",
+          "cluster_skip_rate",
+          "threshold",
+          "counts_as_incident"
+        ],
+        "properties": {
+          "blocks_produced": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "cluster_skip_rate": {
+            "type": "number",
+            "format": "double",
+            "description": "The epoch's cluster-wide skip rate, over the validators that were evaluable that epoch."
+          },
+          "counts_as_incident": {
+            "type": "boolean",
+            "description": "Whether these numbers count as an incident.\nAffected by query params `min_incident_missed_slots` and `min_incident_leader_slots`."
+          },
+          "leader_slots": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "missed_slots": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "skip_rate": {
+            "type": "number",
+            "format": "double",
+            "description": "`missed_slots / leader_slots`, as a fraction."
+          },
+          "threshold": {
+            "type": "number",
+            "format": "double",
+            "description": "The bar `skip_rate` had to clear that epoch, as a fraction."
+          }
+        }
+      },
+      "BlockProductionStats": {
+        "type": "object",
+        "required": [
+          "epoch",
+          "blocks_produced",
+          "leader_slots",
+          "avg_skip_rate"
+        ],
+        "properties": {
+          "avg_skip_rate": {
+            "type": "number",
+            "format": "double"
+          },
+          "blocks_produced": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "epoch": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "leader_slots": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "ClientDiversityStats": {
+        "type": "object",
+        "required": [
+          "epoch",
+          "total_activated_stake",
+          "client_stake",
+          "client_share",
+          "client_validator_count"
+        ],
+        "properties": {
+          "client_share": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number",
+              "format": "double"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "client_stake": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "client_validator_count": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "epoch": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "total_activated_stake": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "ClientLevel": {
+        "type": "string",
+        "enum": [
+          "lineage",
+          "label"
+        ]
+      },
+      "ClientLineageStats": {
+        "type": "object",
+        "required": [
+          "epoch",
+          "total_activated_stake",
+          "lineage_stake",
+          "lineage_share",
+          "lineage_validator_count"
+        ],
+        "properties": {
+          "epoch": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "lineage_share": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number",
+              "format": "double"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "lineage_stake": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "lineage_validator_count": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "total_activated_stake": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "ClientRelease": {
+        "type": "object",
+        "description": "The newest release of a client lineage.",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "released_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "ClusterStats": {
+        "type": "object",
+        "required": [
+          "block_production_stats",
+          "dc_concentration_stats",
+          "client_diversity_stats",
+          "client_lineage_stats",
+          "feature_set_stats"
+        ],
+        "properties": {
+          "block_production_stats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlockProductionStats"
+            }
+          },
+          "client_diversity_stats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClientDiversityStats"
+            }
+          },
+          "client_lineage_stats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClientLineageStats"
+            }
+          },
+          "dc_concentration_stats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DCConcentrationStats"
+            }
+          },
+          "feature_set_stats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeatureSetStats"
+            }
+          }
+        }
+      },
+      "CommissionChange": {
+        "type": "object",
+        "required": [
+          "vote_account",
+          "from",
+          "to",
+          "epoch",
+          "epoch_slot"
+        ],
+        "properties": {
+          "epoch": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "epoch_slot": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "from": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "to": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "vote_account": {
+            "type": "string"
+          }
+        }
+      },
+      "CommissionRecord": {
+        "type": "object",
+        "required": [
+          "epoch",
+          "epoch_start_at",
+          "epoch_end_at",
+          "epoch_slot",
+          "commission",
+          "created_at"
+        ],
+        "properties": {
+          "commission": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "epoch": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "epoch_end_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "epoch_slot": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "epoch_start_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ConfigStakes": {
+        "type": "object",
+        "required": [
+          "delegation_authorities"
+        ],
+        "properties": {
+          "delegation_authorities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StakeDelegationAuthorityRecord"
+            }
+          }
+        }
+      },
+      "DCConcentrationStats": {
+        "type": "object",
+        "required": [
+          "epoch",
+          "total_activated_stake",
+          "dc_concentration_by_aso",
+          "dc_stake_by_aso",
+          "dc_concentration_by_asn",
+          "dc_stake_by_asn",
+          "dc_concentration_by_city",
+          "dc_stake_by_city",
+          "dc_concentration_by_country",
+          "dc_stake_by_country"
+        ],
+        "properties": {
+          "dc_concentration_by_asn": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number",
+              "format": "double"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "dc_concentration_by_aso": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number",
+              "format": "double"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "dc_concentration_by_city": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number",
+              "format": "double"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "dc_concentration_by_country": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number",
+              "format": "double"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "dc_stake_by_asn": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "dc_stake_by_aso": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "dc_stake_by_city": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "dc_stake_by_country": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "epoch": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "total_activated_stake": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "EventEpochRecord": {
+        "type": "object",
+        "required": [
+          "epoch",
+          "settlements"
+        ],
+        "properties": {
+          "downtime": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "epoch": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "epoch_end_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "performance": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PerformanceRecord"
+              }
+            ]
+          },
+          "settlements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettlementRecord"
+            }
+          },
+          "uptime_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "FeatureGateFloor": {
+        "type": "object",
+        "description": "A version the cluster's feature gates required, and the epoch it started requiring it.",
+        "required": [
+          "client_lineage",
+          "client_version",
+          "effective_epoch"
+        ],
+        "properties": {
+          "client_lineage": {
+            "type": "string"
+          },
+          "client_version": {
+            "type": "string"
+          },
+          "effective_epoch": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "FeatureSetStats": {
+        "type": "object",
+        "required": [
+          "epoch",
+          "total_activated_stake",
+          "feature_set_stake",
+          "feature_set_share",
+          "feature_set_validator_count"
+        ],
+        "properties": {
+          "epoch": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "feature_set_share": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number",
+              "format": "double"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "feature_set_stake": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "feature_set_validator_count": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "total_activated_stake": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "GlobalUnstakeHintRecord": {
+        "type": "object",
+        "required": [
+          "vote_account",
+          "hints"
+        ],
+        "properties": {
+          "hints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnstakeHint"
+            }
+          },
+          "vote_account": {
+            "type": "string"
+          }
+        }
+      },
+      "GroupHistoryEpoch": {
+        "type": "object",
+        "required": [
+          "epoch",
+          "total_stake",
+          "stake_share",
+          "validator_count"
+        ],
+        "properties": {
+          "epoch": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "epoch_end_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "epoch_start_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "expected_take_rate": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "net_apy": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "stake_share": {
+            "type": "number",
+            "format": "double"
+          },
+          "take_rate": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "total_stake": {
+            "type": "string"
+          },
+          "validator_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "GroupIncidentRecord": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/IncidentRecord"
+          },
+          {
+            "type": "object",
+            "required": [
+              "validator"
+            ],
+            "properties": {
+              "validator": {
+                "type": "string",
+                "description": "Vote account of the member the incident is on."
+              }
+            }
+          }
+        ],
+        "description": "A member's incident as its group carries it, `incident_type` and all."
+      },
+      "GroupIncidents": {
+        "oneOf": [
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupIncidentRecord"
+            }
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        ],
+        "description": "A group's incidents, as records or as their count. Serializes as a JSON array or a JSON number."
+      },
+      "GroupLocation": {
+        "type": "object",
+        "description": "Validator stats on the level of a datacenter location.",
+        "required": [
+          "country",
+          "validator_count",
+          "total_stake"
+        ],
+        "properties": {
+          "city": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "country": {
+            "type": "string"
+          },
+          "total_stake": {
+            "type": "string"
+          },
+          "validator_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "GroupShare": {
+        "type": "object",
+        "required": [
+          "key",
+          "validator_count",
+          "total_stake",
+          "stake_share"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "stake_share": {
+            "type": "number",
+            "format": "double"
+          },
+          "total_stake": {
+            "type": "string"
+          },
+          "validator_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "IncidentRecord": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "One DOWN interval from the uptimes table.",
+            "required": [
+              "epoch",
+              "start_at",
+              "end_at",
+              "downtime_seconds",
+              "incident_type"
+            ],
+            "properties": {
+              "block_production": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BlockProductionDetail",
+                    "description": "The epoch's block production, whenever there was any to measure. Breach or not: this\nrecord exists because the validator went down, and these are the numbers alongside it."
+                  }
+                ]
+              },
+              "downtime_seconds": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "end_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "epoch": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "incident_type": {
+                "type": "string",
+                "enum": [
+                  "Downtime"
+                ]
+              },
+              "start_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A closed epoch the validator was up for but produced too few of its leader slots in.",
+            "required": [
+              "epoch",
+              "epoch_start_at",
+              "epoch_end_at",
+              "block_production",
+              "incident_type"
+            ],
+            "properties": {
+              "block_production": {
+                "$ref": "#/components/schemas/BlockProductionDetail"
+              },
+              "epoch": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "epoch_end_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "epoch_start_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "incident_type": {
+                "type": "string",
+                "enum": [
+                  "BlockProduction"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "An epoch the validator raised its inflation commission in, to\n[`crate::incidents::COMMISSION_SPIKE_THRESHOLD_PERCENTAGE`] or above.\nExcludes MEV and block-revenue commissions.",
+            "required": [
+              "epoch",
+              "commission_before",
+              "commission_after",
+              "changed_at",
+              "epoch_slot",
+              "incident_type"
+            ],
+            "properties": {
+              "changed_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When the raised rate was first sampled."
+              },
+              "commission_after": {
+                "type": "integer",
+                "format": "int32",
+                "description": "90 or above.",
+                "minimum": 0
+              },
+              "commission_before": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "epoch": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "epoch_slot": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "incident_type": {
+                "type": "string",
+                "enum": [
+                  "CommissionSpike"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A run of epochs with a 30-day sandwich rate far above the cluster median. The numbers\nbelow come from `peak_epoch`.",
+            "required": [
+              "first_epoch",
+              "last_epoch",
+              "epoch_start_at",
+              "epoch_end_at",
+              "peak_epoch",
+              "blocks_produced",
+              "blocks_with_sandwiches",
+              "sandwich_rate_30d",
+              "cluster_median_rate",
+              "threshold",
+              "incident_type"
+            ],
+            "properties": {
+              "blocks_produced": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Blocks over the 30-day window the rate is measured on, not over the epoch.",
+                "minimum": 0
+              },
+              "blocks_with_sandwiches": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "cluster_median_rate": {
+                "type": "number",
+                "format": "double",
+                "description": "Percent."
+              },
+              "epoch_end_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "epoch_start_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "first_epoch": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "incident_type": {
+                "type": "string",
+                "enum": [
+                  "Sandwich"
+                ]
+              },
+              "last_epoch": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "peak_epoch": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "sandwich_rate_30d": {
+                "type": "number",
+                "format": "double",
+                "description": "Percent, one decimal."
+              },
+              "sandwich_rate_60d": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "format": "double",
+                "description": "Null before epoch 820: upstream published only the 30d rate then."
+              },
+              "threshold": {
+                "type": "number",
+                "format": "double",
+                "description": "The bar `sandwich_rate_30d` had to clear, in percent."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Measured against adoption in the same lineage, not the floors `/releases` publishes.",
+            "required": [
+              "epoch",
+              "epoch_start_at",
+              "epoch_end_at",
+              "version",
+              "client_lineage",
+              "newer_stake_share",
+              "newer_version_stake_shares",
+              "incident_type"
+            ],
+            "properties": {
+              "client_lineage": {
+                "type": "string",
+                "description": "`agave`, `frankendancer`, `firedancer` or `sig`."
+              },
+              "epoch": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "epoch_end_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "epoch_start_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "incident_type": {
+                "type": "string",
+                "enum": [
+                  "RunningLateClientVersion"
+                ]
+              },
+              "newer_stake_share": {
+                "type": "number",
+                "format": "double",
+                "description": "Share of the lineage's stake on a strictly newer version, as a fraction."
+              },
+              "newer_version_stake_shares": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/VersionStakeShare"
+                },
+                "description": "Every version above this one, newest first. The shares sum to `newer_stake_share`."
+              },
+              "version": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "description": "One incident on a validator. `incident_type` says which kind, and which fields are present."
+      },
+      "JitoMevRecord": {
+        "type": "object",
+        "required": [
+          "epoch",
+          "vote_account",
+          "mev_commission_bps"
+        ],
+        "properties": {
+          "epoch": {
+            "type": "string"
+          },
+          "mev_commission_bps": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "vote_account": {
+            "type": "string"
+          }
+        }
+      },
+      "JitoRecord": {
+        "type": "object",
+        "required": [
+          "epoch",
+          "vote_account"
+        ],
+        "properties": {
+          "epoch": {
+            "type": "string"
+          },
+          "mev_commission_bps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "priority_commission_bps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "priority_total_lamports_transferred": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "vote_account": {
+            "type": "string"
+          }
+        }
+      },
+      "OrderDirection": {
+        "type": "string",
+        "enum": [
+          "ASC",
+          "DESC"
+        ]
+      },
+      "OrderField": {
+        "type": "string",
+        "enum": [
+          "Name",
+          "Stake",
+          "StakeDelta7d",
+          "StakeDelta30d",
+          "ActivatingStake",
+          "NetPendingStake",
+          "Credits",
+          "MarinadeScore",
+          "Apy",
+          "NetApy",
+          "Commission",
+          "Uptime",
+          "TakeRate",
+          "ExpectedTakeRate",
+          "Validators",
+          "DelegationRelationships",
+          "Incidents"
+        ]
+      },
+      "PerformanceRecord": {
+        "type": "object",
+        "required": [
+          "blocks_produced",
+          "leader_slots"
+        ],
+        "properties": {
+          "blocks_produced": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "credits": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Tower vote credits. Null in an Alpenglow epoch after the migration epoch.",
+            "minimum": 0
+          },
+          "leader_slots": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "skip_rate": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "ReleaseRecord": {
+        "type": "object",
+        "required": [
+          "client_lineage",
+          "client_version",
+          "updated_at"
+        ],
+        "properties": {
+          "available_epoch": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Epoch the release was published in, resolved from `released_at` against the epochs we hold.",
+            "minimum": 0
+          },
+          "client_lineage": {
+            "type": "string",
+            "description": "`agave`, `frankendancer`, `firedancer` or `sig`."
+          },
+          "client_version": {
+            "type": "string",
+            "description": "As the client reports it in gossip, e.g. `4.2.2` or `0.1106.40201`."
+          },
+          "release_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "released_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ResponseAdminWorkflowMetrics": {
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ResponseClients": {
+        "type": "object",
+        "description": "Clients as a two-level tree: one row per client, its block engines underneath.",
+        "required": [
+          "clients",
+          "total_count",
+          "total_activated_stake"
+        ],
+        "properties": {
+          "clients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValidatorGroupNode"
+            }
+          },
+          "current_epoch": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "net_apy_updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "total_activated_stake": {
+            "type": "string"
+          },
+          "total_count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "ResponseClusterStats": {
+        "type": "object",
+        "required": [
+          "cluster_stats"
+        ],
+        "properties": {
+          "cluster_stats": {
+            "$ref": "#/components/schemas/ClusterStats"
+          }
+        }
+      },
+      "ResponseCommissionChanges": {
+        "type": "object",
+        "required": [
+          "commission_changes"
+        ],
+        "properties": {
+          "commission_changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommissionChange"
+            }
+          }
+        }
+      },
+      "ResponseCommissions": {
+        "type": "object",
+        "required": [
+          "commissions"
+        ],
+        "properties": {
+          "commissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommissionRecord"
+            }
+          }
+        }
+      },
+      "ResponseConfig": {
+        "type": "object",
+        "required": [
+          "stakes"
+        ],
+        "properties": {
+          "stakes": {
+            "$ref": "#/components/schemas/ConfigStakes"
+          }
+        }
+      },
+      "ResponseEvents": {
+        "type": "object",
+        "required": [
+          "events"
+        ],
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventEpochRecord"
+            }
+          }
+        }
+      },
+      "ResponseGlobalUnstakeHints": {
+        "type": "object",
+        "required": [
+          "unstake_hints"
+        ],
+        "properties": {
+          "unstake_hints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GlobalUnstakeHintRecord"
+            }
+          }
+        }
+      },
+      "ResponseGroupHistory": {
+        "type": "object",
+        "required": [
+          "name",
+          "epochs"
+        ],
+        "properties": {
+          "current_epoch": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "epochs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupHistoryEpoch"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "net_apy_updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "ResponseJito": {
+        "type": "object",
+        "required": [
+          "validators"
+        ],
+        "properties": {
+          "validators": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JitoRecord"
+            }
+          }
+        }
+      },
+      "ResponseJitoMev": {
+        "type": "object",
+        "required": [
+          "validators"
+        ],
+        "properties": {
+          "validators": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JitoMevRecord"
+            }
+          }
+        }
+      },
+      "ResponseProviders": {
+        "type": "object",
+        "description": "Groups by hosting organisation (`dc_aso`); the data never resolves the building.",
+        "required": [
+          "providers",
+          "total_count",
+          "total_activated_stake"
+        ],
+        "properties": {
+          "current_epoch": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Epoch the rows describe.",
+            "minimum": 0
+          },
+          "net_apy_updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When apy-api last answered for the net APY the rates are derived from. Older than a few\nminutes means those values are being reused because that API is failing."
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValidatorProviderGroupRecord"
+            }
+          },
+          "total_activated_stake": {
+            "type": "string",
+            "description": "Activated stake of every validator counted, in lamports — the denominator behind `stake_share`."
+          },
+          "total_count": {
+            "type": "integer",
+            "description": "Number of providers matching `query`, before `offset`/`limit`.",
+            "minimum": 0
+          }
+        }
+      },
+      "ResponseReleases": {
+        "type": "object",
+        "required": [
+          "releases",
+          "sfdp_floors",
+          "feature_gate_floors"
+        ],
+        "properties": {
+          "feature_gate_floors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeatureGateFloor"
+            }
+          },
+          "releases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReleaseRecord"
+            }
+          },
+          "sfdp_floors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SfdpFloor"
+            }
+          }
+        }
+      },
+      "ResponseReportStaking": {
+        "type": "object",
+        "required": [
+          "planned"
+        ],
+        "properties": {
+          "planned": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Stake"
+            }
+          }
+        }
+      },
+      "ResponseRewards": {
+        "type": "object",
+        "required": [
+          "rewards_mev",
+          "rewards_inflation_est",
+          "rewards_jito_priority",
+          "rewards_block",
+          "slots_per_year"
+        ],
+        "properties": {
+          "rewards_block": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": false,
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                {
+                  "type": "number",
+                  "format": "double"
+                }
+              ]
+            },
+            "description": "block production rewards based on signature count and priority fees"
+          },
+          "rewards_inflation_est": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": false,
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                {
+                  "type": "number",
+                  "format": "double"
+                }
+              ]
+            }
+          },
+          "rewards_jito_priority": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": false,
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                {
+                  "type": "number",
+                  "format": "double"
+                }
+              ]
+            }
+          },
+          "rewards_mev": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": false,
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                {
+                  "type": "number",
+                  "format": "double"
+                }
+              ]
+            }
+          },
+          "slots_per_year": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": false,
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                {
+                  "type": "number",
+                  "format": "double"
+                }
+              ]
+            },
+            "description": "nominal slots per year in force in each epoch, the divisor behind rewards_inflation_est;\nincludes epochs past the last closed one, which have no rewards_inflation_est entry yet"
+          }
+        }
+      },
+      "ResponseScoreBreakdown": {
+        "type": "object",
+        "required": [
+          "score_breakdown"
+        ],
+        "properties": {
+          "score_breakdown": {
+            "$ref": "#/components/schemas/ScoreBreakdown"
+          }
+        }
+      },
+      "ResponseScoreBreakdowns": {
+        "type": "object",
+        "required": [
+          "score_breakdowns"
+        ],
+        "properties": {
+          "score_breakdowns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScoreBreakdown"
+            }
+          }
+        }
+      },
+      "ResponseScores": {
+        "type": "object",
+        "required": [
+          "scores"
+        ],
+        "properties": {
+          "scores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValidatorScoreRecord"
+            }
+          }
+        }
+      },
+      "ResponseTakeRates": {
+        "type": "object",
+        "required": [
+          "take_rates"
+        ],
+        "properties": {
+          "take_rates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TakeRateRecord"
+            }
+          }
+        }
+      },
+      "ResponseUnstakeHints": {
+        "type": "object",
+        "required": [
+          "unstake_hints"
+        ],
+        "properties": {
+          "unstake_hints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnstakeHintRecord"
+            }
+          }
+        }
+      },
+      "ResponseUptimes": {
+        "type": "object",
+        "required": [
+          "uptimes"
+        ],
+        "properties": {
+          "uptimes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UptimeRecord"
+            }
+          }
+        }
+      },
+      "ResponseValidators": {
+        "type": "object",
+        "required": [
+          "validators",
+          "validators_aggregated",
+          "total_count",
+          "vat_minimum_balances"
+        ],
+        "properties": {
+          "bond_flags_updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When validator-bonds last answered for the `verified`/`protected` flags. Older than a few minutes means the flags are being reused because that API is failing."
+          },
+          "current_epoch": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Epoch the operator rows describe.",
+            "minimum": 0
+          },
+          "net_apy_updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When apy-api last answered for `net_apy`. Older than a few minutes means those values are being reused because that API is failing."
+          },
+          "operators": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ValidatorGroupRecord"
+            },
+            "description": "Operator rows, ordered by `order_field`, present only under `with_operator_groups`. Aggregated\nover the validators matching the query and filters, so a row describes the validators served\nunder it."
+          },
+          "total_activated_stake": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Activated stake of every validator matching the query, in lamports — the denominator behind the\noperator rows' `stake_share`. Summing the rows does not recover it: a validator belonging to no\noperator counts here and has no row. Present only under `with_operator_groups`."
+          },
+          "total_count": {
+            "type": "integer",
+            "description": "Number of rows matching the query and filters, before `offset`/`limit`: validators, or\ntop-level rows under `with_operator_groups`.",
+            "minimum": 0
+          },
+          "validators": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValidatorRecord"
+            }
+          },
+          "validators_aggregated": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValidatorsAggregated"
+            }
+          },
+          "vat_minimum_balances": {
+            "type": "object",
+            "description": "SIMD-0357 minimum balance by epoch, in lamports: rent of a v4 vote state plus the VAT of the next epoch. Includes the VAT also before Alpenglow burns it. `epoch_stats[].vat_eligible` compares `vote_account_lamports` against it. An epoch without a value is left out.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "ResponseValidatorsBlockRewards": {
+        "type": "object",
+        "required": [
+          "validators"
+        ],
+        "properties": {
+          "validators": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValidatorBlockRewardsRecord"
+            }
+          }
+        }
+      },
+      "ResponseValidatorsQuality": {
+        "type": "object",
+        "required": [
+          "epoch",
+          "validators"
+        ],
+        "properties": {
+          "epoch": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "validators": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValidatorQualityRecord"
+            }
+          }
+        }
+      },
+      "ResponseVersions": {
+        "type": "object",
+        "required": [
+          "versions"
+        ],
+        "properties": {
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VersionRecord"
+            }
+          }
+        }
+      },
+      "RugInfo": {
+        "type": "object",
+        "required": [
+          "epoch",
+          "after",
+          "before"
+        ],
+        "properties": {
+          "after": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "before": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "epoch": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "RuggerRecord": {
+        "type": "object",
+        "required": [
+          "epochs",
+          "occurrences",
+          "observed_commissions",
+          "min_commissions",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "epochs": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          "min_commissions": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          "observed_commissions": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          "occurrences": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "ScoreBreakdown": {
+        "type": "object",
+        "required": [
+          "vote_account",
+          "score",
+          "rank",
+          "ui_hints",
+          "vemnde_votes",
+          "msol_votes",
+          "component_scores",
+          "component_ranks",
+          "component_values",
+          "component_weights",
+          "components",
+          "eligible_stake_algo",
+          "eligible_stake_vemnde",
+          "eligible_stake_mnde",
+          "eligible_stake_msol",
+          "target_stake_algo",
+          "target_stake_vemnde",
+          "target_stake_mnde",
+          "target_stake_msol",
+          "scoring_run_id",
+          "created_at",
+          "epoch",
+          "ui_id"
+        ],
+        "properties": {
+          "component_ranks": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "component_scores": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "component_values": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "component_weights": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "eligible_stake_algo": {
+            "type": "boolean"
+          },
+          "eligible_stake_mnde": {
+            "type": "boolean",
+            "deprecated": true
+          },
+          "eligible_stake_msol": {
+            "type": "boolean"
+          },
+          "eligible_stake_vemnde": {
+            "type": "boolean"
+          },
+          "epoch": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "min_score_eligible_algo": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "msol_votes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "score": {
+            "type": "number",
+            "format": "double"
+          },
+          "scoring_run_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "target_stake_algo": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "target_stake_mnde": {
+            "type": "integer",
+            "format": "int64",
+            "deprecated": true,
+            "minimum": 0
+          },
+          "target_stake_msol": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "target_stake_vemnde": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "ui_hints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ui_id": {
+            "type": "string"
+          },
+          "vemnde_votes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "vote_account": {
+            "type": "string"
+          }
+        }
+      },
+      "SettlementRecord": {
+        "type": "object",
+        "required": [
+          "reason",
+          "meta",
+          "amount"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "Settlement amount in lamports."
+          },
+          "meta": {
+            "type": "string",
+            "description": "Raw upstream JSON, e.g. `{\"funder\":\"ValidatorBond\"}`."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Raw upstream JSON tagged enum, e.g. `\"Bidding\"` or `{\"ProtectedEvent\":{...}}`."
+          }
+        }
+      },
+      "SfdpFloor": {
+        "type": "object",
+        "description": "A version the Solana Foundation Delegation Program required, and the epoch it started requiring it.",
+        "required": [
+          "client_lineage",
+          "client_version",
+          "effective_epoch"
+        ],
+        "properties": {
+          "client_lineage": {
+            "type": "string"
+          },
+          "client_version": {
+            "type": "string"
+          },
+          "effective_epoch": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "Stake": {
+        "type": "object",
+        "required": [
+          "vote_account",
+          "identity",
+          "current_stake",
+          "next_stake"
+        ],
+        "properties": {
+          "current_stake": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "identity": {
+            "type": "string"
+          },
+          "next_stake": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "vote_account": {
+            "type": "string"
+          }
+        }
+      },
+      "StakeDelegationAuthorityRecord": {
+        "type": "object",
+        "required": [
+          "delegation_authority",
+          "name"
+        ],
+        "properties": {
+          "delegation_authority": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "TakeRateRecord": {
+        "type": "object",
+        "required": [
+          "epoch",
+          "realized_take_rate",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "epoch": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "epoch_end_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "epoch_start_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "expected_take_rate": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Take rate implied by the epoch's commissions, weighted by the epoch's reward mix."
+          },
+          "realized_take_rate": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "UnstakeHint": {
+        "type": "string",
+        "enum": [
+          "HighCommission",
+          "HighCommissionInPreviousEpoch",
+          "Blacklist",
+          "LowCredits"
+        ]
+      },
+      "UnstakeHintRecord": {
+        "type": "object",
+        "required": [
+          "vote_account",
+          "marinade_stake",
+          "hints"
+        ],
+        "properties": {
+          "hints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnstakeHint"
+            }
+          },
+          "marinade_stake": {
+            "type": "number",
+            "format": "double"
+          },
+          "vote_account": {
+            "type": "string"
+          }
+        }
+      },
+      "UptimeRecord": {
+        "type": "object",
+        "required": [
+          "epoch",
+          "epoch_start_at",
+          "epoch_end_at",
+          "status",
+          "start_at",
+          "end_at"
+        ],
+        "properties": {
+          "end_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "epoch": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "epoch_end_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "epoch_start_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "start_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "ValidatorBlockRewardsRecord": {
+        "type": "object",
+        "required": [
+          "epoch",
+          "identity_account",
+          "vote_account",
+          "authorized_voter",
+          "amount"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "authorized_voter": {
+            "type": "string"
+          },
+          "epoch": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "identity_account": {
+            "type": "string"
+          },
+          "vote_account": {
+            "type": "string"
+          }
+        }
+      },
+      "ValidatorClientComboRecord": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ValidatorGroupRecord"
+          },
+          {
+            "type": "object",
+            "required": [
+              "city_count",
+              "country_count",
+              "version_spread"
+            ],
+            "properties": {
+              "city_count": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "country_count": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "version_spread": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/GroupShare"
+                },
+                "description": "Stake share per version string as the nodes report it, biggest first. Unbucketed."
+              }
+            }
+          }
+        ],
+        "description": "A client label, as the child rows of `/clients` serve it."
+      },
+      "ValidatorClientGroupRecord": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ValidatorGroupRecord"
+          },
+          {
+            "type": "object",
+            "required": [
+              "city_count",
+              "country_count",
+              "version_spread",
+              "block_engines",
+              "block_engine_vendors"
+            ],
+            "properties": {
+              "block_engine_vendors": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The vendor slug of each entry in `block_engines`, in the same order. `query_block_engine`\ntakes a slug from here."
+              },
+              "block_engines": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Block engines paired with this client, from the group's own children."
+              },
+              "city_count": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "country_count": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "latest_release": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ClientRelease",
+                    "description": "Null when the lineage has published no release we know of."
+                  }
+                ]
+              },
+              "version_spread": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/GroupShare"
+                },
+                "description": "Stake share per version string as the nodes report it, biggest first. Unbucketed."
+              }
+            }
+          }
+        ],
+        "description": "A client lineage, as the parent rows of `/clients` serve it."
+      },
+      "ValidatorEpochStats": {
+        "type": "object",
+        "required": [
+          "epoch",
+          "client_name",
+          "client_label",
+          "activated_stake",
+          "marinade_stake",
+          "foundation_stake",
+          "marinade_native_stake",
+          "institutional_stake",
+          "self_stake",
+          "superminority",
+          "stake_to_become_superminority",
+          "leader_slots",
+          "blocks_produced"
+        ],
+        "properties": {
+          "activated_stake": {
+            "type": "string"
+          },
+          "apr": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "apy": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "block_revenue_collector": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "SIMD-0232 account this validator's block revenue is paid into. Null on a pre-v4 vote state, where agave credits the leader identity instead. Read from the vote state that built the leader schedule, so a sample taken now predicts the *next* epoch's block revenue, not this one's."
+          },
+          "block_revenue_collector_healthy": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "The same check as `inflation_rewards_collector_healthy`, for `block_revenue_collector`. False means the block revenue deposited there is burned."
+          },
+          "block_revenue_collector_is_identity": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether `block_revenue_collector` still points at the current identity, which is its default. Null on a pre-v4 vote state. False does **not** imply a deliberate redirect: agave stopped re-syncing this field to the identity once SIMD-0232 activated, so changing identity leaves it on the old one."
+          },
+          "block_revenue_collector_shared_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "How many vote accounts in this epoch name the same `block_revenue_collector`, this one included. Carries the same no-consent caveat as `inflation_rewards_collector_shared_count`, but not its attribution loss: block revenue is deposited per block rather than merged into one epoch reward row."
+          },
+          "block_revenue_commission_bps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Block-revenue commission in basis points. Inert until SIMD-0123 activates, and 10000 by default on a vote state migrated to v4, which reads as \"the validator keeps all of it\" rather than as an inflation rate. Null on a pre-v4 vote state."
+          },
+          "blocks_produced": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "bls_pubkey": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Base58 compressed BLS key of the vote account. Null in epochs before Alpenglow."
+          },
+          "client_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Numeric Solana Foundation client id decoded from `client_id_raw`; null when the answering RPC rendered a name absent from our registry. `client_vendor` and `client_lineage` are derived from it, but stay null for an id the registry does not know.",
+            "minimum": 0
+          },
+          "client_id_raw": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Literal `getClusterNodes.clientId`, rendered by the answering RPC's own table so the same node may report `Rakurai` or `Unknown(8)`; use `client_id` instead."
+          },
+          "client_label": {
+            "type": "string",
+            "description": "Client label to display, never null: the lineage, plus the vendor's modification of it when there is one, e.g. `Agave + JitoBAM` or `Frankendancer`. `Unknown` for a client the registry does not know."
+          },
+          "client_lineage": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Which upstream codebase `client_id` is built from: `agave`, `firedancer`, `frankendancer` or `sig`."
+          },
+          "client_name": {
+            "type": "string",
+            "description": "Client name to display, never null: the Solana Foundation registry name of `client_id`, e.g. `Rakurai` or `Agave Bam`, and `Unknown` for a client the registry does not know. See `client_id_raw` for what the node actually reported."
+          },
+          "client_vendor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who ships the binary, derived from `client_id`, collapsing a vendor's per-lineage ids (`HarmonicAgave` + `HarmonicFiredancer` -> `harmonic`)."
+          },
+          "commission_advertised": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "commission_effective": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "commission_effective_source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where `commission_effective` came from: `reward_row` is the rate the runtime told us it applied, `vote_state` is the vote state sampled at the close of epoch E-2, falling back to E-1 and then E as agave does, which is the state the runtime applied to this epoch and what remains since SIMD-0232 removed the rate from the reward rows. Null for an epoch closed before this was recorded, and for a validator with neither source."
+          },
+          "commission_max_observed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The epoch's ceiling and floor across every commission sample and the applied rate. Both fold in `commission_effective`, which is a whole-percent projection rounded up from basis points, so either bound can read up to 1pp above the rate actually charged.",
+            "minimum": 0
+          },
+          "commission_min_observed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "credits": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Tower vote credits. Null in an Alpenglow epoch after the migration epoch, and when the collector found no credits.",
+            "minimum": 0
+          },
+          "dc_asn": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "dc_aso": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dc_city": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dc_country": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "direct_activating_stake": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "direct_deactivating_stake": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "direct_stake": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "downtime": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "epoch": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "epoch_end_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "epoch_stake": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Alpenglow reward-committee stake: prior epoch's `activated_stake`. Null if none or no data."
+          },
+          "epoch_start_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "feature_set": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "foundation_stake": {
+            "type": "string"
+          },
+          "gossip_port": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "inflation_rewards_collector": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "SIMD-0232 account this validator's inflation commission is paid into. Null on a pre-v4 vote state, where agave has no collector to read and credits the vote account itself — null is not \"the vote account\", it is \"no collector recorded\". Sampled from live vote state, so it predicts this epoch's payout, which lands in the first block of the next epoch."
+          },
+          "inflation_rewards_collector_healthy": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether `inflation_rewards_collector` passes agave's payout check: a system-owned account other than the incinerator. False means the inflation commission is burned instead of paid. Read before the payout, so it is a prediction. Null on a pre-v4 state, on a collector that is the vote account, and on a missing account, which agave creates only when the payout alone covers rent."
+          },
+          "inflation_rewards_collector_redirected": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether `inflation_rewards_collector` points somewhere other than the vote account, so a consumer need not diff pubkeys. Null on a pre-v4 vote state. Unlike the block-revenue side this does mean a deliberate redirect: a vote account's own address never changes, and the only way to move this collector is the `UpdateCommissionCollector` instruction."
+          },
+          "inflation_rewards_collector_shared_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "How many vote accounts in this epoch name the same `inflation_rewards_collector`, this one included. More than one means the runtime merges their commissions into a single reward row and the per-validator split is not recoverable from the ledger. **Not a relationship between those validators**: SIMD-0232 asks a collector for no signature of its own, so anyone can point a throwaway vote account at somebody else's collector. Never key an identity or an operator grouping on a collector."
+          },
+          "inflation_rewards_commission_bps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Inflation commission in basis points as the vote state carried it. Authoritative where the whole-percent fields are a `div_ceil` projection of it. Set on every vote state version: agave synthesizes `commission * 100` on a pre-v4 account, so this is the rate it applies either way — read `inflation_rewards_commission_bps_is_v4` to tell a rate the validator set in basis points from that projection."
+          },
+          "inflation_rewards_commission_bps_is_v4": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether `inflation_rewards_commission_bps` came from a v4 vote state, where a validator can set a fraction of a percent, rather than being agave's `commission * 100` projection of a whole-percent rate. Null where nothing was sampled."
+          },
+          "institutional_stake": {
+            "type": "string"
+          },
+          "leader_slots": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "marinade_native_stake": {
+            "type": "string"
+          },
+          "marinade_stake": {
+            "type": "string"
+          },
+          "mev_commission_bps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "pending_delegator_rewards": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Inflation rewards accrued to this vote account and not yet distributed to its delegators. Null on a pre-v4 vote state."
+          },
+          "priority_commission_bps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "pubsub_public": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "rank_activated_stake": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "rank_apy": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "rank_score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "rpc_public": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "self_stake": {
+            "type": "string"
+          },
+          "shred_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "skip_rate": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "stake_to_become_superminority": {
+            "type": "string"
+          },
+          "superminority": {
+            "type": "boolean"
+          },
+          "uptime": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "uptime_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "vat_admitted": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "SIMD-0357 verdict of the chain for the inflation rewards of the epoch: true when the vote account paid the VAT debit in the first block of the next epoch, false when it paid none and has `activated_stake` in the next epoch, the stake agave admits on. Null for a vote account that paid no VAT and has no stake or no stored row in the next epoch yet, and until DS2 has stored the verdict."
+          },
+          "vat_eligible": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "SIMD-0357 forecast for the inflation rewards of the epoch, once Alpenglow is active: the agave VAT filter applied to the last stored rows of the epoch, against `vat_minimum_balances` at the top level of `/validators`. A forecast from the last snapshot, not the verdict of the chain, which is `vat_admitted`. Null when `vote_account_lamports` or the minimum is null."
+          },
+          "vat_rejection_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The first SIMD-0357 check that fails: `no_bls_key`, `no_stake`, `low_balance` or `below_cutoff` (outside the top 2000 by stake, ties at the cut-off included). Null when admitted or when `vat_eligible` is null."
+          },
+          "vat_runway_epochs": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Whole epochs of VAT the vote account pays before its balance falls below rent: `(vote_account_lamports - pending_delegator_rewards - rent) / VAT`, at the VAT of the next epoch. A vote account at 0% commission or with an external inflation collector gets no lamports under Alpenglow, so this counts down by 1 each epoch. Null when the `cluster_info` of the epoch has no VAT."
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vote_account_lamports": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Balance of the vote account in lamports, from the last snapshot of the epoch. Null on rows stored before DS2 collected it."
+          },
+          "vote_reward_lamports": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Null before Alpenglow.",
+            "minimum": 0
+          }
+        }
+      },
+      "ValidatorGroupNode": {
+        "type": "object",
+        "description": "One client — `Agave`, `Frankendancer`, `Firedancer` etc. — with the block engines it runs with.",
+        "required": [
+          "group",
+          "children"
+        ],
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValidatorClientComboRecord"
+            }
+          },
+          "group": {
+            "$ref": "#/components/schemas/ValidatorClientGroupRecord"
+          }
+        }
+      },
+      "ValidatorGroupRecord": {
+        "type": "object",
+        "description": "Group can be a hosting provider, validator client or node operator",
+        "required": [
+          "key",
+          "validator_count",
+          "total_stake",
+          "stake_share",
+          "incidents"
+        ],
+        "properties": {
+          "activating_stake": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "apy": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "commission": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "credits": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "deactivating_stake": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "delegation_relationship_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "expected_take_rate": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "incidents": {
+            "$ref": "#/components/schemas/GroupIncidents"
+          },
+          "key": {
+            "type": "string",
+            "description": "Name of the group or `Unknown`"
+          },
+          "marinade_score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "net_apy": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "stake_delta_30d": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stake_delta_7d": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stake_share": {
+            "type": "number",
+            "format": "double"
+          },
+          "take_rate": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "total_stake": {
+            "type": "string"
+          },
+          "uptime_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "validator_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "vote_reward_per_stake": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Stake-weighted mean of the members' `vote_reward_lamports` over the `activated_stake` of the previous epoch. Null before Alpenglow."
+          }
+        }
+      },
+      "ValidatorProviderGroupRecord": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ValidatorGroupRecord"
+          },
+          {
+            "type": "object",
+            "required": [
+              "asns",
+              "locations",
+              "client_mix",
+              "superminority_count"
+            ],
+            "properties": {
+              "asns": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "description": "Stake-sorted. One hosting organisation commonly announces from several."
+              },
+              "client_mix": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/GroupShare"
+                },
+                "description": "Stake share per client lineage, biggest first."
+              },
+              "locations": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/GroupLocation"
+                },
+                "description": "Stake-sorted"
+              },
+              "superminority_count": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              }
+            }
+          }
+        ],
+        "description": "A hosting provider, as `/providers` serves it."
+      },
+      "ValidatorQualityRecord": {
+        "type": "object",
+        "description": "One validator's quality inputs at an epoch. A field is `null` when its source has no row for it.",
+        "required": [
+          "vote_account"
+        ],
+        "properties": {
+          "blocks_produced": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Over the 30-day window the sandwich rates are measured on, not over the epoch.",
+            "minimum": 0
+          },
+          "blocks_with_sandwiches": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "ibrl_score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "sandwich_rate_30d": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Percent."
+          },
+          "slot_duration_median_ms": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "vote_account": {
+            "type": "string"
+          },
+          "wide_sandwich_rate_30d": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Percent."
+          }
+        }
+      },
+      "ValidatorRecord": {
+        "type": "object",
+        "required": [
+          "identity",
+          "vote_account",
+          "start_epoch",
+          "rugged_commission_occurrences",
+          "rugged_commission",
+          "rugged_commission_info",
+          "client_name",
+          "client_label",
+          "activated_stake",
+          "marinade_stake",
+          "foundation_stake",
+          "marinade_native_stake",
+          "institutional_stake",
+          "self_stake",
+          "superminority",
+          "warnings",
+          "epoch_stats",
+          "epochs_count",
+          "has_last_epoch_stats",
+          "incidents"
+        ],
+        "properties": {
+          "activated_stake": {
+            "type": "string"
+          },
+          "activating_stake": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "avg_apy": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "avg_take_rate": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "avg_uptime_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "block_revenue_collector": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "See `ValidatorEpochStats::block_revenue_collector`."
+          },
+          "block_revenue_collector_healthy": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "See `ValidatorEpochStats::block_revenue_collector_healthy`."
+          },
+          "block_revenue_collector_is_identity": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "See `ValidatorEpochStats::block_revenue_collector_is_identity`."
+          },
+          "block_revenue_collector_shared_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "See `ValidatorEpochStats::block_revenue_collector_shared_count`."
+          },
+          "block_revenue_commission_bps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "See `ValidatorEpochStats::block_revenue_commission_bps`."
+          },
+          "bls_pubkey": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "See `ValidatorEpochStats::bls_pubkey`."
+          },
+          "client_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Numeric Solana Foundation client id decoded from `client_id_raw`; null when the answering RPC rendered a name absent from our registry. `client_vendor` and `client_lineage` are derived from it, but stay null for an id the registry does not know.",
+            "minimum": 0
+          },
+          "client_id_raw": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Literal `getClusterNodes.clientId`, rendered by the answering RPC's own table so the same node may report `Rakurai` or `Unknown(8)`; use `client_id` instead."
+          },
+          "client_label": {
+            "type": "string",
+            "description": "Client label to display, never null: the lineage, plus the vendor's modification of it when there is one, e.g. `Agave + JitoBAM` or `Frankendancer`. `Unknown` for a client the registry does not know."
+          },
+          "client_lineage": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Which upstream codebase `client_id` is built from: `agave`, `firedancer`, `frankendancer` or `sig`."
+          },
+          "client_name": {
+            "type": "string",
+            "description": "Client name to display, never null: the Solana Foundation registry name of `client_id`, e.g. `Rakurai` or `Agave Bam`, and `Unknown` for a client the registry does not know. See `client_id_raw` for what the node actually reported."
+          },
+          "client_vendor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who ships the binary, derived from `client_id`, collapsing a vendor's per-lineage ids (`HarmonicAgave` + `HarmonicFiredancer` -> `harmonic`)."
+          },
+          "commission_advertised": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "commission_aggregated": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "commission_effective": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "commission_effective_bps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Basis points behind `commission_effective`, from the same closed epoch; null where that epoch's rate came from a reward row or predates bps sampling."
+          },
+          "commission_effective_source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "See `ValidatorEpochStats::commission_effective_source`. Projected from the newest closed epoch, alongside `commission_effective` itself."
+          },
+          "commission_max_observed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "commission_min_observed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "credits": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Tower vote credits. Null in an Alpenglow epoch after the migration epoch, and when the collector found no credits.",
+            "minimum": 0
+          },
+          "dc_asn": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "dc_aso": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dc_city": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dc_continent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dc_coordinates_lat": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "dc_coordinates_lon": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "dc_country": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dc_country_iso": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dc_full_city": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dcc_asn": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "dcc_aso": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "dcc_country": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "dcc_full_city": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "deactivating_stake": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "direct_activating_stake": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "direct_deactivating_stake": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "direct_stake": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "epoch_stats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValidatorEpochStats"
+            }
+          },
+          "epochs_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "expected_take_rate": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "What the validator's current fee settings imply it keeps, as a fraction: its inflation, MEV and block-reward commissions weighted by the cluster reward mix. Forward-looking where `avg_take_rate` measures realized rewards, so two validators on the same fee settings read the same here regardless of size or block-production luck. Taking no commission anywhere floors it at the cluster block share, not at 0, because block rewards go wholly to the producer unless it also shares them through Jito's PriorityFeeDistribution. The inflation commission is the worse of `commission_max_observed` and `commission_advertised`, so a validator that only advertises a low rate early in the epoch reads at the rate it actually charges. Null for a validator whose commission is unknown on both."
+          },
+          "feature_set": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "foundation_stake": {
+            "type": "string"
+          },
+          "gossip_port": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "has_last_epoch_stats": {
+            "type": "boolean"
+          },
+          "identity": {
+            "type": "string"
+          },
+          "incidents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IncidentRecord"
+            }
+          },
+          "inflation_rewards_collector": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "See `ValidatorEpochStats::inflation_rewards_collector`."
+          },
+          "inflation_rewards_collector_healthy": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "See `ValidatorEpochStats::inflation_rewards_collector_healthy`."
+          },
+          "inflation_rewards_collector_redirected": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "See `ValidatorEpochStats::inflation_rewards_collector_redirected`."
+          },
+          "inflation_rewards_collector_shared_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "See `ValidatorEpochStats::inflation_rewards_collector_shared_count`."
+          },
+          "inflation_rewards_commission_bps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "See `ValidatorEpochStats::inflation_rewards_commission_bps`. Read from the newest epoch sampled, which is the open one, as is every vote-state field below it. It therefore does not pair with `commission_effective` above, which is a closed epoch's rate: a validator that moved its commission this epoch reads two different rates here."
+          },
+          "inflation_rewards_commission_bps_is_v4": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "See `ValidatorEpochStats::inflation_rewards_commission_bps_is_v4`."
+          },
+          "info_icon_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "info_keybase": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "info_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "info_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "institutional_stake": {
+            "type": "string"
+          },
+          "marinade_native_stake": {
+            "type": "string"
+          },
+          "marinade_stake": {
+            "type": "string"
+          },
+          "net_apy": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Latest point of the apy-api 14-day rolling staker APY, a fraction like `avg_apy` but MEV-inclusive where `avg_apy` is inflation-only. Null for a validator apy-api has no rewards data for."
+          },
+          "node_ip": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operator": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Node operator from the operators CSV; null for a vote account the file does not list."
+          },
+          "pending_delegator_rewards": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "See `ValidatorEpochStats::pending_delegator_rewards`."
+          },
+          "protected": {
+            "type": "boolean",
+            "description": "As listed by the validator-bonds `/validators/protected` endpoint, which owns the rule."
+          },
+          "pubsub_public": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "rpc_public": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "rugged_commission": {
+            "type": "boolean"
+          },
+          "rugged_commission_info": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RugInfo"
+            }
+          },
+          "rugged_commission_occurrences": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "self_stake": {
+            "type": "string"
+          },
+          "shred_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "stake_delta_30d": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stake_delta_7d": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Stake gained since the epoch the group rows measure their own 7-day delta against, so the two\nreconcile. Null when history does not reach back that far."
+          },
+          "start_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "start_epoch": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "superminority": {
+            "type": "boolean"
+          },
+          "unique_delegators": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "vat_eligible": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "See `ValidatorEpochStats::vat_eligible`."
+          },
+          "vat_rejection_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "See `ValidatorEpochStats::vat_rejection_reason`."
+          },
+          "vat_runway_epochs": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "See `ValidatorEpochStats::vat_runway_epochs`."
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vote_account": {
+            "type": "string"
+          },
+          "vote_account_lamports": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "See `ValidatorEpochStats::vote_account_lamports`."
+          },
+          "vote_performance": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Votes relative to the cluster, 1 = on par. Tower credits over the stake-weighted mean, or under Alpenglow `(reward/w) / (Σreward/Σw)` with `w = stake/S + leader_slots/N`, where `stake` is the `activated_stake` of the previous epoch. Null in the migration epoch and without data."
+          },
+          "vote_reward_lamports": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Null before Alpenglow.",
+            "minimum": 0
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValidatorWarning"
+            }
+          }
+        }
+      },
+      "ValidatorScoreRecord": {
+        "type": "object",
+        "required": [
+          "vote_account",
+          "score",
+          "rank",
+          "vemnde_votes",
+          "msol_votes",
+          "ui_hints",
+          "component_scores",
+          "component_ranks",
+          "component_values",
+          "eligible_stake_algo",
+          "eligible_stake_vemnde",
+          "eligible_stake_msol",
+          "target_stake_algo",
+          "target_stake_vemnde",
+          "target_stake_msol",
+          "scoring_run_id",
+          "created_at"
+        ],
+        "properties": {
+          "component_ranks": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "component_scores": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "component_values": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "eligible_stake_algo": {
+            "type": "boolean"
+          },
+          "eligible_stake_msol": {
+            "type": "boolean"
+          },
+          "eligible_stake_vemnde": {
+            "type": "boolean"
+          },
+          "msol_votes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "score": {
+            "type": "number",
+            "format": "double"
+          },
+          "scoring_run_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "target_stake_algo": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "target_stake_msol": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "target_stake_vemnde": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "ui_hints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "vemnde_votes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "vote_account": {
+            "type": "string"
+          }
+        }
+      },
+      "ValidatorWarning": {
+        "type": "string",
+        "enum": [
+          "HighCommission",
+          "Superminority",
+          "LowUptime"
+        ]
+      },
+      "ValidatorsAggregated": {
+        "type": "object",
+        "required": [
+          "epoch"
+        ],
+        "properties": {
+          "avg_apy": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "avg_marinade_score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "epoch": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "epoch_start_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "VersionRecord": {
+        "type": "object",
+        "required": [
+          "epoch",
+          "client_name",
+          "client_label",
+          "created_at"
+        ],
+        "properties": {
+          "client_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Numeric Solana Foundation client id decoded from `client_id_raw`; null when the answering RPC rendered a name absent from our registry. `client_vendor` and `client_lineage` are derived from it, but stay null for an id the registry does not know.",
+            "minimum": 0
+          },
+          "client_id_raw": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Literal `getClusterNodes.clientId`, rendered by the answering RPC's own table so the same node may report `Rakurai` or `Unknown(8)`; use `client_id` instead."
+          },
+          "client_label": {
+            "type": "string",
+            "description": "Client label to display, never null: the lineage, plus the vendor's modification of it when there is one, e.g. `Agave + JitoBAM` or `Frankendancer`. `Unknown` for a client the registry does not know."
+          },
+          "client_lineage": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Which upstream codebase `client_id` is built from: `agave`, `firedancer`, `frankendancer` or `sig`."
+          },
+          "client_name": {
+            "type": "string",
+            "description": "Client name to display, never null: the Solana Foundation registry name of `client_id`, e.g. `Rakurai` or `Agave Bam`, and `Unknown` for a client the registry does not know. See `client_id_raw` for what the node actually reported."
+          },
+          "client_vendor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who ships the binary, derived from `client_id`, collapsing a vendor's per-lineage ids (`HarmonicAgave` + `HarmonicFiredancer` -> `harmonic`)."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "epoch": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "feature_set": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "shred_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "VersionStakeShare": {
+        "type": "object",
+        "required": [
+          "version",
+          "share"
+        ],
+        "properties": {
+          "share": {
+            "type": "number",
+            "format": "double",
+            "description": "Share of the lineage's stake in that epoch, as a fraction."
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

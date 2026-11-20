@@ -145,6 +145,12 @@ mod tests {
     use utoipa::openapi::path::ParameterIn;
     use utoipa::OpenApi;
 
+    #[test]
+    fn openapi_document_is_unchanged() {
+        let actual = serde_json::to_string_pretty(&ApiDoc::openapi()).unwrap();
+        assert_eq!(actual, include_str!("fixtures/openapi.json").trim_end());
+    }
+
     /// A `utoipa::path` without a leading slash still routes correctly but
     /// produces a spec that strict OpenAPI validators reject, which breaks
     /// client generators consuming /docs.json.
