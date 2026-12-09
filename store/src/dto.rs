@@ -391,6 +391,8 @@ pub struct ValidatorEpochStats {
     pub leader_slots: u64,
     pub blocks_produced: u64,
     pub skip_rate: Option<f64>,
+    /// Median slot duration of the validator in the epoch, in ms, from Trillium. Null when Trillium has no row for it.
+    pub slot_duration_median_ms: Option<f64>,
     pub uptime_pct: Option<f64>,
     pub uptime: Option<u64>,
     pub downtime: Option<u64>,

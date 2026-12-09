@@ -283,6 +283,7 @@ mod tests {
             ("ValidatorRecord", "vat_rejection_reason"),
             ("ClusterStats", "slot_time_stats"),
             ("SlotTimeStats", "slot_duration_median_ms"),
+            ("ValidatorEpochStats", "slot_duration_median_ms"),
         ] {
             let description = spec["components"]["schemas"][schema]["properties"][field]
                 ["description"]

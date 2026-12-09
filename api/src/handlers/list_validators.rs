@@ -838,6 +838,7 @@ mod tests {
             leader_slots: 0,
             blocks_produced: 0,
             skip_rate: None,
+            slot_duration_median_ms: None,
             uptime_pct: None,
             uptime: None,
             downtime: None,

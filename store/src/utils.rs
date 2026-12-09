@@ -1507,6 +1507,7 @@ pub async fn load_validators(
                 leader_slots,
                 blocks_produced,
                 skip_rate,
+                slot_times.slot_duration_median_ms,
                 uptime_pct,
                 uptime,
                 downtime,
@@ -1528,10 +1529,14 @@ pub async fn load_validators(
                 LEFT JOIN (
                     SELECT vote_account, epoch, activated_stake AS previous_activated_stake FROM validators
                 ) previous ON previous.vote_account = validators.vote_account AND previous.epoch = validators.epoch - 1
+                LEFT JOIN (
+                    SELECT vote_account, epoch, slot_duration_median_ms
+                    FROM validators_slot_times WHERE source = $2
+                ) slot_times ON slot_times.vote_account = validators.vote_account AND slot_times.epoch = validators.epoch
             WHERE validators.epoch > cluster.last_epoch - $1::NUMERIC
             ORDER BY epoch DESC"
             ),
-            &[&Decimal::from(display_epochs)],
+            &[&Decimal::from(display_epochs), &SOURCE_EXTERNAL],
         )
         .await?;
     let row_epochs = rows
@@ -1915,6 +1920,7 @@ pub async fn load_validators(
                 leader_slots: row.get::<_, Decimal>("leader_slots").try_into().unwrap(),
                 blocks_produced: row.get::<_, Decimal>("blocks_produced").try_into().unwrap(),
                 skip_rate: row.get("skip_rate"),
+                slot_duration_median_ms: row.get("slot_duration_median_ms"),
                 uptime_pct: row.get("uptime_pct"),
                 uptime: row
                     .get::<_, Option<Decimal>>("uptime")
