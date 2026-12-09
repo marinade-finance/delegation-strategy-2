@@ -1,7 +1,9 @@
 mod common;
 
-use common::{migrated_client, skip_without_database, store_snapshot, validator_snapshot};
-use rust_decimal::Decimal;
+use common::{
+    current_epoch, insert_slot_time, migrated_client, skip_without_database, store_snapshot,
+    validator_snapshot,
+};
 use store::dto::ValidatorRecord;
 use store::utils::{load_validators, ValidatorOverlays};
 use tokio_postgres::Client;
@@ -14,27 +16,8 @@ async fn seed(client: &mut Client, schema: &str, epoch: u64) {
     store_snapshot(client, schema, &snapshot).await;
 }
 
-async fn insert_slot_time(client: &Client, epoch: u64, source: &str, median_ms: f64) {
-    client
-        .execute(
-            "INSERT INTO validators_slot_times (
-                epoch, vote_account, source, slot_duration_median_ms, ibrl_score, created_at, updated_at
-            ) VALUES ($1, $2, $3, $4, NULL, NOW(), NOW())",
-            &[&Decimal::from(epoch), &VOTE_ACCOUNT, &source, &median_ms],
-        )
-        .await
-        .unwrap();
-}
-
 async fn slot_times(client: &Client) -> Vec<(u64, Option<f64>)> {
-    client
-        .execute(
-            "INSERT INTO cluster_info (epoch_slot, epoch, transaction_count, created_at)
-             VALUES (0, $1, 0, NOW()) ON CONFLICT DO NOTHING",
-            &[&Decimal::from(EPOCH)],
-        )
-        .await
-        .unwrap();
+    current_epoch(client, EPOCH).await;
     let unreachable_scoring_url = "http://127.0.0.1:1".to_string();
     let record: ValidatorRecord = load_validators(
         client,
@@ -65,8 +48,8 @@ async fn epoch_stats_carry_the_slot_time_of_their_own_epoch() {
 
     seed(&mut client, schema, EPOCH - 1).await;
     seed(&mut client, schema, EPOCH).await;
-    insert_slot_time(&client, EPOCH - 1, "external", 210.0).await;
-    insert_slot_time(&client, EPOCH, "external", 240.0).await;
+    insert_slot_time(&client, EPOCH - 1, VOTE_ACCOUNT, "external", 210.0).await;
+    insert_slot_time(&client, EPOCH, VOTE_ACCOUNT, "external", 240.0).await;
 
     assert_eq!(
         slot_times(&client).await,
@@ -84,7 +67,7 @@ async fn an_epoch_without_a_slot_time_row_is_null() {
 
     seed(&mut client, schema, EPOCH - 1).await;
     seed(&mut client, schema, EPOCH).await;
-    insert_slot_time(&client, EPOCH - 1, "external", 210.0).await;
+    insert_slot_time(&client, EPOCH - 1, VOTE_ACCOUNT, "external", 210.0).await;
 
     assert_eq!(
         slot_times(&client).await,
@@ -101,9 +84,9 @@ async fn only_the_external_source_is_served() {
     let mut client = migrated_client(schema).await.unwrap();
 
     seed(&mut client, schema, EPOCH).await;
-    insert_slot_time(&client, EPOCH, "inhouse", 900.0).await;
+    insert_slot_time(&client, EPOCH, VOTE_ACCOUNT, "inhouse", 900.0).await;
     assert_eq!(slot_times(&client).await, vec![(EPOCH, None)]);
 
-    insert_slot_time(&client, EPOCH, "external", 240.0).await;
+    insert_slot_time(&client, EPOCH, VOTE_ACCOUNT, "external", 240.0).await;
     assert_eq!(slot_times(&client).await, vec![(EPOCH, Some(240.0))]);
 }

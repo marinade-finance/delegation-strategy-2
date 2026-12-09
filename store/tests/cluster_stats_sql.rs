@@ -1,7 +1,7 @@
 mod common;
 
 use chrono::{DateTime, Utc};
-use common::{migrated_client, skip_without_database};
+use common::{insert_slot_time, migrated_client, skip_without_database};
 use rust_decimal::Decimal;
 use store::dto::SlotTimeStats;
 use store::utils::{
@@ -804,24 +804,6 @@ async fn validators_flat_reads_an_unknown_skip_rate_as_unknown() {
 
     client
         .batch_execute(&format!("DROP SCHEMA {schema} CASCADE"))
-        .await
-        .unwrap();
-}
-
-async fn insert_slot_time(
-    client: &Client,
-    epoch: u64,
-    vote_account: &str,
-    source: &str,
-    median_ms: f64,
-) {
-    client
-        .execute(
-            "INSERT INTO validators_slot_times (
-                epoch, vote_account, source, slot_duration_median_ms, ibrl_score, created_at, updated_at
-            ) VALUES ($1, $2, $3, $4, NULL, NOW(), NOW())",
-            &[&Decimal::from(epoch), &vote_account, &source, &median_ms],
-        )
         .await
         .unwrap();
 }

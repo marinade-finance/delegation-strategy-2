@@ -306,7 +306,7 @@ fn slot_time_window(
     };
     stats
         .iter()
-        .filter(|stats| stats.epoch + epochs as u64 > last_epoch)
+        .filter(|stats| last_epoch.saturating_sub(stats.epoch) < epochs as u64)
         .cloned()
         .collect()
 }
@@ -1028,6 +1028,7 @@ mod tests {
         assert_eq!(window(Some(1109), 2), vec![1108]);
         assert_eq!(window(Some(1109), 3), vec![1108, 1107]);
         assert_eq!(window(Some(1109), 5), vec![1108, 1107, 1105]);
+        assert_eq!(window(Some(1109), usize::MAX), vec![1108, 1107, 1105]);
         assert_eq!(window(None, 5), Vec::<u64>::new());
     }
 
