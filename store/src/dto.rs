@@ -1184,6 +1184,8 @@ pub struct ClusterStats {
     pub client_diversity_stats: Vec<ClientDiversityStats>,
     pub client_lineage_stats: Vec<ClientLineageStats>,
     pub feature_set_stats: Vec<FeatureSetStats>,
+    /// Stake-weighted network median slot duration per epoch, from Trillium. An epoch without slot-time data has no entry.
+    pub slot_time_stats: Vec<SlotTimeStats>,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, utoipa::ToSchema)]

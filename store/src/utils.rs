@@ -2670,6 +2670,7 @@ pub async fn load_cluster_stats(psql_client: &Client, epochs: u64) -> anyhow::Re
         client_diversity_stats: client_diversity_stats(&by_client_id),
         client_lineage_stats: client_lineage_stats(&by_client_id),
         feature_set_stats: load_feature_set_stats(psql_client, epochs).await?,
+        slot_time_stats: load_slot_time_stats(psql_client, epochs).await?,
     })
 }
 
