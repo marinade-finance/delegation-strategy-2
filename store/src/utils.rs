@@ -1,9 +1,10 @@
 use crate::dto::{
     client_label, client_lineage, client_name, client_vendor, effective_client_id,
     BlockProductionStats, ClientDiversityStats, ClientLineageStats, ClusterStats, CommissionRecord,
-    DCConcentrationStats, FeatureSetStats, RugInfo, RuggerRecord, ScoringRunRecord, UptimeRecord,
-    ValidatorAggregatedFlat, ValidatorEpochStats, ValidatorRecord, ValidatorScoreRecord,
-    ValidatorScoreV2Record, ValidatorWarning, ValidatorsAggregated, VersionRecord,
+    DCConcentrationStats, FeatureSetStats, RugInfo, RuggerRecord, ScoringRunRecord, SlotTimeStats,
+    UptimeRecord, ValidatorAggregatedFlat, ValidatorEpochStats, ValidatorRecord,
+    ValidatorScoreRecord, ValidatorScoreV2Record, ValidatorWarning, ValidatorsAggregated,
+    VersionRecord,
 };
 use crate::incidents::{
     CommissionRaise, DowntimeInterval, EpochBlockProduction, EpochSandwiches, ValidatorIncidents,
@@ -14,6 +15,7 @@ use crate::vote_performance::load_vote_performance;
 use chrono::{DateTime, Utc};
 use collect::common::{with_bigquery_timeout, BIGQUERY_READ_TIMEOUT};
 use collect::take_rates::query_validator_rewards;
+use collect::validators_slot_times::SOURCE_EXTERNAL;
 use collect::vat::{
     vat_admissions, vat_runway_epochs, VatCandidate, VatMinimumBalance, VatRejection,
 };
@@ -2389,6 +2391,72 @@ pub async fn load_block_production_stats(
     Ok(stats)
 }
 
+// Mirrors ds-sam stakeWeightedMedian (ds-sam-calc/src/blacklist/slow-slots.ts); change together.
+pub fn stake_weighted_median(values: &[(f64, u64)]) -> Option<f64> {
+    let mut staked: Vec<_> = values.iter().filter(|(_, stake)| *stake > 0).collect();
+    staked.sort_by(|(a, _), (b, _)| a.total_cmp(b));
+    let total: u128 = staked.iter().map(|(_, stake)| u128::from(*stake)).sum();
+    if total == 0 {
+        return None;
+    }
+    let mut cumulative: u128 = 0;
+    for (value, stake) in staked {
+        cumulative += u128::from(*stake);
+        if 2 * cumulative >= total {
+            return Some(*value);
+        }
+    }
+    None
+}
+
+pub async fn load_slot_time_stats(
+    psql_client: &Client,
+    epochs: u64,
+) -> anyhow::Result<Vec<SlotTimeStats>> {
+    let last_epoch = match get_last_epoch(psql_client).await? {
+        Some(last_epoch) => last_epoch,
+        _ => return Ok(Default::default()),
+    };
+    let first_epoch = last_epoch - epochs.min(last_epoch) + 1;
+
+    let rows = psql_client
+        .query(
+            "SELECT slot_times.epoch, slot_times.slot_duration_median_ms, validators.activated_stake
+            FROM validators_slot_times slot_times
+            JOIN validators ON validators.epoch = slot_times.epoch
+                AND validators.vote_account = slot_times.vote_account
+            WHERE slot_times.source = $1 AND slot_times.epoch BETWEEN $2 AND $3",
+            &[
+                &SOURCE_EXTERNAL,
+                &Decimal::from(first_epoch),
+                &Decimal::from(last_epoch),
+            ],
+        )
+        .await?;
+
+    let mut by_epoch: BTreeMap<u64, Vec<(f64, u64)>> = Default::default();
+    for row in rows {
+        by_epoch
+            .entry(row.get::<_, Decimal>("epoch").try_into()?)
+            .or_default()
+            .push((
+                row.get("slot_duration_median_ms"),
+                row.get::<_, Decimal>("activated_stake").try_into()?,
+            ));
+    }
+
+    Ok(by_epoch
+        .into_iter()
+        .rev()
+        .filter_map(|(epoch, values)| {
+            stake_weighted_median(&values).map(|slot_duration_median_ms| SlotTimeStats {
+                epoch,
+                slot_duration_median_ms,
+            })
+        })
+        .collect())
+}
+
 struct StakeDistribution {
     epoch: u64,
     total_stake: u64,
@@ -2796,6 +2864,52 @@ pub async fn load_validators_aggregated_flat(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stake_weighted_median_follows_the_stake() {
+        assert_eq!(
+            stake_weighted_median(&[(200.0, 90), (300.0, 10)]),
+            Some(200.0)
+        );
+        assert_eq!(
+            stake_weighted_median(&[(200.0, 10), (300.0, 90)]),
+            Some(300.0)
+        );
+    }
+
+    #[test]
+    fn stake_weighted_median_is_none_without_stake() {
+        assert_eq!(stake_weighted_median(&[(200.0, 0)]), None);
+        assert_eq!(stake_weighted_median(&[]), None);
+    }
+
+    #[test]
+    fn stake_weighted_median_takes_the_lower_value_on_an_even_split() {
+        assert_eq!(
+            stake_weighted_median(&[(200.0, 50), (300.0, 50)]),
+            Some(200.0)
+        );
+        assert_eq!(
+            stake_weighted_median(&[(300.0, 50), (200.0, 50)]),
+            Some(200.0)
+        );
+    }
+
+    #[test]
+    fn stake_weighted_median_ignores_zero_stake() {
+        assert_eq!(
+            stake_weighted_median(&[(100.0, 0), (200.0, 10), (300.0, 90)]),
+            Some(300.0)
+        );
+    }
+
+    #[test]
+    fn stake_weighted_median_does_not_overflow() {
+        assert_eq!(
+            stake_weighted_median(&[(200.0, u64::MAX), (300.0, u64::MAX)]),
+            Some(200.0)
+        );
+    }
 
     #[test]
     fn to_fixed_for_sort_scales_usable_values() {

@@ -854,6 +854,13 @@ pub struct BlockProductionStats {
     pub avg_skip_rate: f64,
 }
 
+#[derive(Deserialize, Serialize, Debug, Clone, PartialEq, utoipa::ToSchema)]
+pub struct SlotTimeStats {
+    pub epoch: u64,
+    /// Stake-weighted network median of the validators' median slot durations in the epoch, in ms, from Trillium.
+    pub slot_duration_median_ms: f64,
+}
+
 #[derive(Deserialize, Serialize, Debug, Clone, utoipa::ToSchema)]
 pub struct ClientDiversityStats {
     pub epoch: u64,
