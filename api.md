@@ -87,6 +87,7 @@ curl -sfLS 'localhost:8000/validators?limit=1&offset=0' | jq
           "leader_slots": 4436,
           "blocks_produced": 4314,
           "skip_rate": 0.027502254283138017,
+          "slot_duration_median_ms": 240.0,
           "uptime_pct": null,
           "uptime": null,
           "downtime": null,
@@ -130,6 +131,8 @@ Alpenglow replaces tower vote credits with vote rewards in lamports. The API giv
 `epoch_stats[].epoch_stake` is the stake the validator holds in that epoch's `epoch_stakes`, the Alpenglow reward committee: its `activated_stake` of the previous epoch, because agave freezes `epoch_stakes(E)` at the start of E-1. It is an approximation: agave freezes the value before paying the rewards at the start of E-1, and `activated_stake` includes them, so it reads about 0.03% higher. `null` means it held no stake then and is not a committee member, or that the collector has no data for the previous epoch. SIMD-0357 admission filtering is not applied.
 
 `apr` and `apy` come from the vote reward when there is one, and from the tower credits otherwise. The vote reward is divided by the `activated_stake` of the previous epoch, because agave pays the reward on that stake. In the migration epoch, they count only the reward after the migration. They are `null` when the previous epoch has no `activated_stake`.
+
+`epoch_stats[].slot_duration_median_ms` is the validator's median slot time in that epoch in ms, from Trillium. It is `null` when Trillium has no row, which includes the running epoch.
 
 `vote_performance` compares the votes of a validator to the cluster in one epoch. 1 is on par with the cluster.
 
@@ -461,10 +464,13 @@ curl -sfLS 'localhost:8000/cluster-stats?epochs=1' | jq
           ...
         }
       }
-    ]
+    ],
+    "slot_time_stats": []
   }
 }
 ```
+
+`slot_time_stats` holds one `{ "epoch", "slot_duration_median_ms" }` entry per epoch: the median of the validators' Trillium slot times, weighted by their `activated_stake` of that epoch. An exact half split takes the lower value. It covers the same epochs as the other lists; an epoch without slot-time data, such as the running one, has no entry.
 
 ## Validator quality
 Per-epoch quality inputs: the 30d sandwich figures and the slot-time median. The SAM auction decides the
