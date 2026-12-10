@@ -1,5 +1,5 @@
-use chrono::{DateTime, Utc};
 use collect::validators_slot_times::ValidatorsSlotTimesSnapshot;
+use jiff::Timestamp;
 use log::info;
 use rust_decimal::prelude::*;
 use std::collections::BTreeMap;
@@ -33,14 +33,14 @@ pub async fn store_slot_times(
         snapshot.version
     );
 
-    let snapshot_created_at: DateTime<Utc> =
+    let snapshot_created_at: Timestamp =
         crate::utils::parse_snapshot_created_at(&snapshot.created_at)?;
 
     info!(
         "Loaded the {} slot times snapshot from epoch {}. Snapshot created at {} loaded at epoch {}, slot index {}. {} records.",
         snapshot.source,
         snapshot.from_epoch,
-        collect::timefmt::display_utc(crate::utils::to_jiff(snapshot_created_at)),
+        collect::timefmt::display_utc(snapshot_created_at),
         snapshot.loaded_at_epoch,
         snapshot.loaded_at_slot_index,
         snapshot.slot_times.len()
@@ -65,7 +65,7 @@ pub async fn store_slot_times(
         let sources: Vec<&str> = vec![snapshot.source.as_str(); chunk.len()];
         let medians: Vec<f64> = chunk.iter().map(|r| r.slot_duration_median_ms).collect();
         let ibrl_scores: Vec<Option<f64>> = chunk.iter().map(|r| r.ibrl_score).collect();
-        let updated_ats: Vec<&DateTime<Utc>> = vec![&snapshot_created_at; chunk.len()];
+        let updated_ats: Vec<&Timestamp> = vec![&snapshot_created_at; chunk.len()];
         let created_ats = updated_ats.clone();
 
         let query = format!(

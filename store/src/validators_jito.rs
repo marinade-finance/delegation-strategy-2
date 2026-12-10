@@ -4,9 +4,9 @@ use crate::dto::{
 };
 use crate::take_rates::refresh_expected_take_rates;
 use crate::utils::*;
-use chrono::{DateTime, Utc};
 use clap::Parser;
 use collect::validators_jito::{JitoAccountType, JitoSnapshot};
+use jiff::Timestamp;
 use log::info;
 use rust_decimal::prelude::*;
 use serde_yaml;
@@ -34,7 +34,7 @@ pub async fn store_jito(
         .map_err(|e| anyhow::anyhow!("Failed to open snapshot file '{path}': {e}"))?;
     let snapshot: JitoSnapshot = serde_yaml::from_reader(snapshot_file)
         .map_err(|e| anyhow::anyhow!("Failed to parse snapshot file '{path}': {e}",))?;
-    let snapshot_created_at: DateTime<Utc> =
+    let snapshot_created_at: Timestamp =
         crate::utils::parse_snapshot_created_at(&snapshot.created_at)?;
     let snapshot_loaded_at_slot_index = Decimal::from(snapshot.loaded_at_slot_index);
     let snapshot_epoch = Decimal::from(snapshot.epoch);
@@ -110,7 +110,7 @@ async fn get_existing_vote_accounts(
 async fn store_mev(
     psql_client: &mut Client,
     snapshot_epoch: Decimal,
-    snapshot_created_at: DateTime<Utc>,
+    snapshot_created_at: Timestamp,
     snapshot_loaded_at_slot_index: Decimal,
     db_table: &str,
     validators_mev: HashMap<String, ValidatorJitoMEVInfo>,
@@ -242,7 +242,7 @@ async fn store_mev(
 async fn store_priority_fee(
     psql_client: &mut Client,
     snapshot_epoch: Decimal,
-    snapshot_created_at: DateTime<Utc>,
+    snapshot_created_at: Timestamp,
     snapshot_loaded_at_slot_index: Decimal,
     db_table: &str,
     validators_priority_fee: HashMap<String, ValidatorJitoPriorityFeeInfo>,

@@ -1,6 +1,6 @@
 use crate::context::WrappedContext;
 use crate::metrics;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use log::{error, info, warn};
 use rust_decimal::Decimal;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -396,22 +396,22 @@ fn resolve_net_apy(
 
 fn net_apy_history_epoch_to_fetch(
     cached_epoch: Option<u64>,
-    closed_epoch: Option<(u64, DateTime<Utc>)>,
-) -> Option<(u64, DateTime<Utc>)> {
+    closed_epoch: Option<(u64, Timestamp)>,
+) -> Option<(u64, Timestamp)> {
     closed_epoch.filter(|(epoch, _)| Some(*epoch) != cached_epoch)
 }
 
 // Until the closed epoch's end has a point the cached epoch stays behind, so the next refresh retries.
 fn resolve_net_apy_history(
     cached_epoch: Option<u64>,
-    (closed_epoch, end_at): (u64, DateTime<Utc>),
+    (closed_epoch, end_at): (u64, Timestamp),
     fetched: anyhow::Result<HashMap<String, Vec<(i64, f64)>>>,
 ) -> Option<CachedNetApyHistory> {
     match fetched {
         Ok(series) => {
             let covered = series
                 .values()
-                .any(|series| net_apy_at(series, end_at.timestamp()).is_some());
+                .any(|series| net_apy_at(series, end_at.as_second()).is_some());
             if !covered {
                 warn!("apy-api has no net APY at the end of epoch {closed_epoch} yet");
             }
@@ -704,7 +704,7 @@ pub async fn warm_net_apy_history_cache(context: &WrappedContext) -> anyhow::Res
             store::utils::load_validator_net_apy_history(
                 &apy_url,
                 &vote_accounts,
-                first_start_at.timestamp(),
+                first_start_at.as_second(),
             )
             .await
         }
@@ -1258,8 +1258,8 @@ mod tests {
         assert_eq!(resolved.last_success, Some(fetched_at));
     }
 
-    fn closed(epoch: u64) -> (u64, DateTime<Utc>) {
-        (epoch, DateTime::from_timestamp(1_000_000, 0).unwrap())
+    fn closed(epoch: u64) -> (u64, Timestamp) {
+        (epoch, Timestamp::from_second(1_000_000).unwrap())
     }
 
     #[test]

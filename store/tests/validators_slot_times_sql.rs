@@ -137,14 +137,14 @@ async fn a_second_run_updates_the_row_it_already_wrote() {
         ("external".into(), 244.0, Some(90.0))
     );
 
-    let created_at: chrono::DateTime<chrono::Utc> = rows[0].get("created_at");
-    let updated_at: chrono::DateTime<chrono::Utc> = rows[0].get("updated_at");
+    let created_at: jiff::Timestamp = rows[0].get("created_at");
+    let updated_at: jiff::Timestamp = rows[0].get("updated_at");
     assert_eq!(
-        marinade_utils::timefmt::format_utc_offset(store::utils::to_jiff(created_at)),
+        marinade_utils::timefmt::format_utc_offset(created_at),
         "2026-11-09T00:00:00+00:00"
     );
     assert_eq!(
-        marinade_utils::timefmt::format_utc_offset(store::utils::to_jiff(updated_at)),
+        marinade_utils::timefmt::format_utc_offset(updated_at),
         "2026-11-10T00:00:00+00:00"
     );
 }

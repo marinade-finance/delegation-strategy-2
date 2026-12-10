@@ -1,7 +1,7 @@
 mod common;
 
-use chrono::{DateTime, Utc};
 use common::{migrated_client, skip_without_database};
+use jiff::Timestamp;
 use std::collections::HashMap;
 use store::dto::{IncidentRecord, ValidatorEpochStats, ValidatorRecord};
 use store::incidents::{IncidentFilters, ValidatorIncidents};
@@ -22,7 +22,7 @@ fn epoch_stats(vote_account: &str, epoch: u64) -> HashMap<String, ValidatorRecor
 fn records(vote_accounts: &[&str], epoch: u64) -> HashMap<String, ValidatorRecord> {
     // Block production is only recorded for a closed epoch, so the boundaries have to be set as
     // the `epochs` join would set them.
-    let epoch_start_at: DateTime<Utc> = "2026-01-01T00:00:00Z".parse().unwrap();
+    let epoch_start_at: Timestamp = "2026-01-01T00:00:00Z".parse().unwrap();
     vote_accounts
         .iter()
         .map(|vote_account| {
@@ -34,7 +34,9 @@ fn records(vote_accounts: &[&str], epoch: u64) -> HashMap<String, ValidatorRecor
                         leader_slots: 64,
                         blocks_produced: 56,
                         epoch_start_at: Some(epoch_start_at),
-                        epoch_end_at: Some(epoch_start_at + chrono::Duration::days(2)),
+                        epoch_end_at: Some(
+                            epoch_start_at + jiff::SignedDuration::from_hours(24 * 2),
+                        ),
                         ..Default::default()
                     }],
                     ..Default::default()
@@ -196,11 +198,11 @@ async fn sandwich_rows_are_loaded_with_the_epoch_boundaries() {
     assert_eq!(loaded.sandwich_rate_60d, Some(31.1));
     assert_eq!(
         loaded.epoch_start_at,
-        "2026-01-01T00:00:00Z".parse::<DateTime<Utc>>().unwrap()
+        "2026-01-01T00:00:00Z".parse::<Timestamp>().unwrap()
     );
     assert_eq!(
         loaded.epoch_end_at,
-        "2026-01-03T00:00:00Z".parse::<DateTime<Utc>>().unwrap()
+        "2026-01-03T00:00:00Z".parse::<Timestamp>().unwrap()
     );
 }
 
@@ -580,7 +582,7 @@ async fn a_raise_over_the_bar_is_loaded_with_the_rate_it_came_from() {
     assert_eq!(loaded.epoch_slot, 200);
     assert_eq!(
         loaded.changed_at,
-        "2026-02-01T00:00:00Z".parse::<DateTime<Utc>>().unwrap()
+        "2026-02-01T00:00:00Z".parse::<Timestamp>().unwrap()
     );
 }
 

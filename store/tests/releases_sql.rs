@@ -1,9 +1,9 @@
 mod common;
 
-use chrono::{DateTime, Duration, Utc};
 use clap::Parser;
 use collect::releases::{ReleaseEntry, ReleaseSource, ReleasesSnapshot};
 use common::{migrated_client, skip_without_database, write_yaml};
+use jiff::{SignedDuration, Timestamp};
 use rust_decimal::Decimal;
 use store::dto::ReleaseRecord;
 use store::releases::{
@@ -14,8 +14,9 @@ use tokio_postgres::Client;
 
 const SNAPSHOT_VERSION: u16 = 1;
 
-fn epoch_start(epoch: u64) -> DateTime<Utc> {
-    "2024-01-01T00:00:00Z".parse::<DateTime<Utc>>().unwrap() + Duration::days(2 * epoch as i64)
+fn epoch_start(epoch: u64) -> Timestamp {
+    "2024-01-01T00:00:00Z".parse::<Timestamp>().unwrap()
+        + SignedDuration::from_hours(24 * 2 * epoch as i64)
 }
 
 async fn close_epochs(client: &Client, epochs: std::ops::RangeInclusive<u64>) {
@@ -49,9 +50,9 @@ fn entry(client_lineage: &str, client_version: &str, source: ReleaseSource) -> R
     }
 }
 
-fn shipped(version: &str, released_at: DateTime<Utc>) -> ReleaseEntry {
+fn shipped(version: &str, released_at: Timestamp) -> ReleaseEntry {
     ReleaseEntry {
-        released_at: Some(store::utils::to_jiff(released_at)),
+        released_at: Some(released_at),
         ..entry("agave", version, ReleaseSource::Github)
     }
 }
@@ -108,9 +109,9 @@ async fn releases_land_in_the_epoch_their_timestamp_falls_in() {
         schema,
         vec![
             shipped("4.0.0", epoch_start(1000)),
-            shipped("4.0.1", epoch_start(1002) + Duration::hours(1)),
+            shipped("4.0.1", epoch_start(1002) + SignedDuration::from_hours(1)),
             // Past the last closed epoch, so no epoch row holds it yet.
-            shipped("4.0.2", epoch_start(1003) + Duration::hours(1)),
+            shipped("4.0.2", epoch_start(1003) + SignedDuration::from_hours(1)),
             // Older than every epoch we hold.
             shipped("1.0.0", epoch_start(900)),
         ],
@@ -365,11 +366,11 @@ async fn the_client_filter_narrows_to_one_lineage() {
         schema,
         vec![
             ReleaseEntry {
-                released_at: Some(store::utils::to_jiff(epoch_start(1030))),
+                released_at: Some(epoch_start(1030)),
                 ..entry("agave", "4.2.2", ReleaseSource::Github)
             },
             ReleaseEntry {
-                released_at: Some(store::utils::to_jiff(epoch_start(1030))),
+                released_at: Some(epoch_start(1030)),
                 ..entry("frankendancer", "0.1106.40201", ReleaseSource::Github)
             },
         ],

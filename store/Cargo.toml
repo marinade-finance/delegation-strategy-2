@@ -24,7 +24,6 @@ postgres-openssl = { workspace = true }
 tokio = { workspace = true }
 google-cloud-bigquery = { workspace = true }
 collect = { path = "../collect" }
-chrono = { workspace = true }
 jiff = { workspace = true }
 marinade-utils = { workspace = true }
 csv = { package = "ds-csv", path = "../csv" }

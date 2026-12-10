@@ -1,5 +1,6 @@
 use crate::cache::CachedSingleRunScores;
 use crate::metrics;
+use crate::utils::chrono_bridge::to_chrono;
 use crate::{context::WrappedContext, utils::response::response_error};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -156,7 +157,7 @@ pub async fn handler(
         target_stake_mnde: target_stake_vemnde,
         target_stake_msol,
         scoring_run_id,
-        created_at,
+        created_at: to_chrono(created_at),
         epoch,
         ui_id,
     };
@@ -230,7 +231,7 @@ mod tests {
                         target_stake_vemnde: 0,
                         target_stake_msol: 0,
                         scoring_run_id: 1,
-                        created_at: Utc::now(),
+                        created_at: jiff::Timestamp::now(),
                     },
                 )
             })

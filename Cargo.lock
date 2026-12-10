@@ -385,6 +385,7 @@ dependencies = [
  "clap",
  "csv",
  "env_logger",
+ "jiff",
  "lazy_static",
  "log",
  "openssl",
@@ -3213,6 +3214,7 @@ dependencies = [
  "bytes",
  "chrono",
  "fallible-iterator",
+ "jiff",
  "postgres-protocol",
 ]
 
@@ -6383,7 +6385,6 @@ dependencies = [
  "anyhow",
  "bincode",
  "borsh 1.8.1",
- "chrono",
  "clap",
  "collect",
  "ds-csv",

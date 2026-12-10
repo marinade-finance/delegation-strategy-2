@@ -1,5 +1,5 @@
-use chrono::{DateTime, Utc};
 use collect::validators_sandwiches::ValidatorsSandwichesSnapshot;
+use jiff::Timestamp;
 use log::info;
 use rust_decimal::prelude::*;
 use serde_yaml;
@@ -28,7 +28,7 @@ pub async fn store_sandwiches(
     let snapshot: ValidatorsSandwichesSnapshot = serde_yaml::from_reader(snapshot_file)
         .map_err(|e| anyhow::anyhow!("Failed to parse snapshot sandwiches file '{path}': {e}"))?;
 
-    let snapshot_created_at: DateTime<Utc> =
+    let snapshot_created_at: Timestamp =
         crate::utils::parse_snapshot_created_at(&snapshot.created_at)?;
 
     info!(
@@ -68,7 +68,7 @@ pub async fn store_sandwiches(
         let rates_60d: Vec<Option<f64>> = chunk.iter().map(|r| r.sandwich_rate_60d).collect();
         let wide_rates_30d: Vec<Option<f64>> =
             chunk.iter().map(|r| r.wide_sandwich_rate_30d).collect();
-        let updated_ats: Vec<&DateTime<Utc>> = vec![&snapshot_created_at; chunk.len()];
+        let updated_ats: Vec<&Timestamp> = vec![&snapshot_created_at; chunk.len()];
         let created_ats = updated_ats.clone();
 
         let query = format!(

@@ -1,5 +1,6 @@
 use crate::context::WrappedContext;
 use crate::metrics;
+use crate::utils::chrono_bridge::to_jiff;
 use crate::utils::response::response_error;
 use chrono::{DateTime, Utc};
 use log::{error, info};
@@ -55,7 +56,7 @@ pub async fn handler(
                     if let Some(query_from_date) = query_params.query_from_date {
                         uptimes = uptimes
                             .iter()
-                            .filter(|v| v.epoch_start_at > query_from_date)
+                            .filter(|v| v.epoch_start_at > to_jiff(query_from_date))
                             .cloned()
                             .collect();
                     } else {

@@ -1,3 +1,4 @@
+use crate::utils::chrono_bridge::to_jiff;
 use chrono::{DateTime, Utc};
 use log::error;
 use serde::Serialize;
@@ -35,20 +36,22 @@ pub async fn resolve_from_epoch(
             "Specify only one of query_from_epoch / query_from_date".into(),
         )),
         (Some(epoch), None) => Ok(Some(epoch)),
-        (None, Some(date)) => match resolve_epoch_for_date(psql_client, date, true).await {
-            Ok(Some(epoch)) => Ok(Some(epoch)),
-            Ok(None) => Err((
-                StatusCode::BAD_REQUEST,
-                "query_from_date is outside the recorded epoch range".into(),
-            )),
-            Err(err) => {
-                error!("Failed to resolve query_from_date: {err}");
-                Err((
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "Failed to fetch records!".into(),
-                ))
+        (None, Some(date)) => {
+            match resolve_epoch_for_date(psql_client, to_jiff(date), true).await {
+                Ok(Some(epoch)) => Ok(Some(epoch)),
+                Ok(None) => Err((
+                    StatusCode::BAD_REQUEST,
+                    "query_from_date is outside the recorded epoch range".into(),
+                )),
+                Err(err) => {
+                    error!("Failed to resolve query_from_date: {err}");
+                    Err((
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        "Failed to fetch records!".into(),
+                    ))
+                }
             }
-        },
+        }
         (None, None) => Ok(None),
     }
 }

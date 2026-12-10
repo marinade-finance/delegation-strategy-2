@@ -3,9 +3,9 @@ use crate::utils::{
     lock_epoch_close, unlock_epoch_close, InsertQueryCombiner, UpdateQueryCombiner,
     EPOCH_CLOSE_LOCK_TIMEOUT,
 };
-use chrono::{DateTime, Utc};
 use clap::Parser;
 use collect::validators::Snapshot;
+use jiff::Timestamp;
 use log::{info, warn};
 use rust_decimal::prelude::*;
 use serde_yaml;
@@ -39,7 +39,7 @@ pub async fn store_validators(
 }
 
 async fn store_snapshot(snapshot: &Snapshot, psql_client: &mut Client) -> anyhow::Result<()> {
-    let snapshot_created_at: DateTime<Utc> =
+    let snapshot_created_at: Timestamp =
         crate::utils::parse_snapshot_created_at(&snapshot.created_at).unwrap();
     let snapshot_epoch: Decimal = snapshot.epoch.into();
 

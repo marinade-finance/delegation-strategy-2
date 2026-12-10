@@ -1,7 +1,7 @@
 use crate::dto::{ValidatorBlockReward, ValidatorBlockRewardsRecord};
-use chrono::{DateTime, Utc};
 use clap::Parser;
 use collect::validators_block_rewards::ValidatorsBlockRewardsSnapshot;
+use jiff::Timestamp;
 use log::info;
 use rust_decimal::prelude::*;
 use serde_yaml;
@@ -32,7 +32,7 @@ pub async fn store_block_rewards(
             anyhow::anyhow!("Failed to parse snapshot block rewards file '{path}': {e}")
         })?;
 
-    let snapshot_created_at: DateTime<Utc> =
+    let snapshot_created_at: Timestamp =
         crate::utils::parse_snapshot_created_at(&snapshot.created_at)?;
     let snapshot_epoch = Decimal::from(snapshot.epoch);
 
@@ -72,7 +72,7 @@ pub async fn store_block_rewards(
             chunk.iter().map(|r| r.authorized_voter.as_str()).collect();
         let amounts: Vec<&Decimal> = chunk.iter().map(|r| &r.amount).collect();
         let epochs: Vec<&Decimal> = chunk.iter().map(|r| &r.epoch).collect();
-        let updated_ats: Vec<&DateTime<Utc>> = vec![&snapshot_created_at; chunk.len()];
+        let updated_ats: Vec<&Timestamp> = vec![&snapshot_created_at; chunk.len()];
         let created_ats = updated_ats.clone();
 
         let query = format!(

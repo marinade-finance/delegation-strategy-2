@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::context::WrappedContext;
 use crate::metrics;
+use crate::utils::chrono_bridge::to_jiff;
 use crate::utils::order::{
     compare_keys, net_pending_stake, OrderDirection, OrderField, SortKey, DEFAULT_ORDER_DIRECTION,
     DEFAULT_ORDER_FIELD,
@@ -224,7 +225,7 @@ pub async fn get_validators(
             match config.query_from_date {
                 Some(from_date) => v.epoch_stats.retain(|es| {
                     es.epoch_start_at
-                        .is_some_and(|start_at| start_at > from_date)
+                        .is_some_and(|start_at| start_at > to_jiff(from_date))
                 }),
                 None => v.epoch_stats.retain(|stats| stats.epoch >= min_epoch),
             }
@@ -1381,13 +1382,13 @@ mod tests {
 
     impl Material {
         fn down(mut self, vote_account: &str, epoch: u64, downtime_seconds: u64) -> Self {
-            let end_at = Utc::now();
+            let end_at = jiff::Timestamp::now();
             self.0
                 .records(vote_account)
                 .downtimes
                 .push(DowntimeInterval {
                     epoch,
-                    start_at: end_at - chrono::Duration::seconds(downtime_seconds as i64),
+                    start_at: end_at - jiff::SignedDuration::from_secs(downtime_seconds as i64),
                     end_at,
                     downtime_seconds,
                 });
@@ -1395,13 +1396,13 @@ mod tests {
         }
 
         fn produced(mut self, vote_account: &str, epoch: u64, missed_slots: u64) -> Self {
-            let epoch_end_at = Utc::now();
+            let epoch_end_at = jiff::Timestamp::now();
             self.0
                 .records(vote_account)
                 .block_production
                 .push(EpochBlockProduction {
                     epoch,
-                    epoch_start_at: epoch_end_at - chrono::Duration::days(2),
+                    epoch_start_at: epoch_end_at - jiff::SignedDuration::from_hours(24 * 2),
                     epoch_end_at,
                     leader_slots: FIXTURE_LEADER_SLOTS,
                     blocks_produced: FIXTURE_LEADER_SLOTS - missed_slots,
@@ -1423,7 +1424,7 @@ mod tests {
                 .push(CommissionRaise {
                     epoch,
                     epoch_slot: 1000,
-                    changed_at: Utc::now(),
+                    changed_at: jiff::Timestamp::now(),
                     commission_before: 5,
                     commission_after: 100,
                 });
@@ -1432,13 +1433,13 @@ mod tests {
 
         /// An epoch the validator ran 4.1.0 while its lineage had moved to 4.2.0.
         fn late_patch(mut self, vote_account: &str, epoch: u64) -> Self {
-            let epoch_end_at = Utc::now();
+            let epoch_end_at = jiff::Timestamp::now();
             self.0
                 .records(vote_account)
                 .running_late_client_versions
                 .push(EpochClientVersion {
                     epoch,
-                    epoch_start_at: epoch_end_at - chrono::Duration::days(2),
+                    epoch_start_at: epoch_end_at - jiff::SignedDuration::from_hours(24 * 2),
                     epoch_end_at,
                     version: "4.1.0".to_string(),
                     client_lineage: "agave".to_string(),

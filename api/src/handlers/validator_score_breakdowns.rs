@@ -1,3 +1,4 @@
+use crate::utils::chrono_bridge::{to_chrono, to_jiff};
 use std::collections::HashMap;
 use std::convert::Infallible;
 
@@ -105,8 +106,10 @@ fn filter_scores_by_date(
     validator_scores
         .into_iter()
         .filter_map(|(key, v)| {
-            let filtered_records: Vec<ValidatorScoreRecord> =
-                v.into_iter().filter(|v| v.created_at > from_date).collect();
+            let filtered_records: Vec<ValidatorScoreRecord> = v
+                .into_iter()
+                .filter(|v| v.created_at > to_jiff(from_date))
+                .collect();
 
             if filtered_records.is_empty() {
                 None
@@ -200,7 +203,7 @@ fn compute_score_breakdowns(
                 target_stake_mnde: score.target_stake_vemnde,
                 target_stake_msol: score.target_stake_msol,
                 scoring_run_id: score.scoring_run_id,
-                created_at: score.created_at,
+                created_at: to_chrono(score.created_at),
                 epoch: scoring_run.epoch,
                 ui_id: scoring_run.ui_id.clone(),
             });

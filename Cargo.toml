@@ -16,7 +16,7 @@ env_logger = "0.11.8"
 clap = { version = "4.5", features = ["derive", "env"] }
 rust_decimal = { version = "1.26", features = ["db-postgres"] }
 tokio = { version = "1", features = ["full"] }
-tokio-postgres = { version = "0.7.7", features = ["with-chrono-0_4"] }
+tokio-postgres = { version = "0.7.7", features = ["with-chrono-0_4", "with-jiff-0_2"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_yaml = "0.8"
 serde_json = "1.0"

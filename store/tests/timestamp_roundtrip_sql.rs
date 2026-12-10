@@ -1,14 +1,18 @@
 mod common;
 
-use chrono::{DateTime, Utc};
 use common::{migrated_client, skip_without_database};
+use jiff::Timestamp;
 
-fn ts(secs: i64, nanos: u32) -> DateTime<Utc> {
-    DateTime::from_timestamp(secs, nanos).unwrap()
+fn ts(secs: i64, nanos: u32) -> Timestamp {
+    Timestamp::from_nanosecond(secs as i128 * 1_000_000_000 + nanos as i128).unwrap()
 }
 
-fn parts(t: DateTime<Utc>) -> (i64, u32) {
-    (t.timestamp(), t.timestamp_subsec_nanos())
+fn parts(t: Timestamp) -> (i64, u32) {
+    let n = t.as_nanosecond();
+    (
+        n.div_euclid(1_000_000_000) as i64,
+        n.rem_euclid(1_000_000_000) as u32,
+    )
 }
 
 #[test]
@@ -56,7 +60,7 @@ async fn timestamptz_round_trip_truncates_below_microseconds() {
             .query_one("SELECT $1::TIMESTAMPTZ", &[&ts(secs, nanos)])
             .await
             .unwrap();
-        let read: DateTime<Utc> = row.get(0);
+        let read: Timestamp = row.get(0);
         assert_eq!(parts(read), expected, "{secs} {nanos}");
     }
 }
@@ -72,28 +76,28 @@ async fn timestamptz_array_and_null_round_trip() {
     let first = ts(1_785_456_000, 123_456_000);
     let second = ts(-1, 500_000_000);
     let read = |row: tokio_postgres::Row| -> Vec<Option<(i64, u32)>> {
-        row.get::<_, Vec<Option<DateTime<Utc>>>>(0)
+        row.get::<_, Vec<Option<Timestamp>>>(0)
             .into_iter()
             .map(|t| t.map(parts))
             .collect()
     };
     let both = vec![Some(parts(first)), Some(parts(second))];
 
-    let owned: Vec<DateTime<Utc>> = vec![first, second];
+    let owned: Vec<Timestamp> = vec![first, second];
     let row = client
         .query_one("SELECT $1::TIMESTAMPTZ[]", &[&owned])
         .await
         .unwrap();
     assert_eq!(read(row), both);
 
-    let borrowed: Vec<&DateTime<Utc>> = vec![&first, &second];
+    let borrowed: Vec<&Timestamp> = vec![&first, &second];
     let row = client
         .query_one("SELECT $1::TIMESTAMPTZ[]", &[&borrowed])
         .await
         .unwrap();
     assert_eq!(read(row), both);
 
-    let optional: Vec<Option<&DateTime<Utc>>> = vec![Some(&first), None, Some(&second)];
+    let optional: Vec<Option<&Timestamp>> = vec![Some(&first), None, Some(&second)];
     let row = client
         .query_one("SELECT $1::TIMESTAMPTZ[]", &[&optional])
         .await
