@@ -1,8 +1,7 @@
 use crate::cache::CachedSingleRunScores;
 use crate::metrics;
-use crate::utils::chrono_bridge::to_chrono;
 use crate::{context::WrappedContext, utils::response::response_error};
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use store::dto::{ScoringRunRecord, ValidatorScoreRecord};
@@ -45,7 +44,9 @@ pub struct ScoreBreakdown {
     pub target_stake_mnde: u64,
     pub target_stake_msol: u64,
     pub scoring_run_id: i64,
-    pub created_at: DateTime<Utc>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+    #[schema(value_type = String, format = DateTime)]
+    pub created_at: Timestamp,
     pub epoch: i32,
     pub ui_id: String,
 }
@@ -157,7 +158,7 @@ pub async fn handler(
         target_stake_mnde: target_stake_vemnde,
         target_stake_msol,
         scoring_run_id,
-        created_at: to_chrono(created_at),
+        created_at,
         epoch,
         ui_id,
     };
@@ -171,8 +172,8 @@ pub async fn handler(
 mod tests {
     use super::*;
 
-    fn ts(secs: i64, nanos: u32) -> DateTime<Utc> {
-        DateTime::from_timestamp(secs, nanos).unwrap()
+    fn ts(secs: i64, nanos: u32) -> Timestamp {
+        Timestamp::from_nanosecond(secs as i128 * 1_000_000_000 + nanos as i128).unwrap()
     }
 
     #[test]

@@ -2,7 +2,6 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::context::WrappedContext;
 use crate::metrics;
-use crate::utils::chrono_bridge::to_jiff;
 use crate::utils::order::{
     compare_keys, net_pending_stake, OrderDirection, OrderField, SortKey, DEFAULT_ORDER_DIRECTION,
     DEFAULT_ORDER_FIELD,
@@ -11,7 +10,7 @@ use crate::utils::response::{response_error, response_error_500};
 use crate::utils::validator_groups::{
     compare_group_rows, group_column, group_secondary_column, sort_groups,
 };
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use log::error;
 use rust_decimal::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -57,9 +56,13 @@ pub struct ResponseValidators {
     /// top-level rows under `with_operator_groups`.
     total_count: usize,
     /// When validator-bonds last answered for the `verified`/`protected` flags. Older than a few minutes means the flags are being reused because that API is failing.
-    bond_flags_updated_at: Option<DateTime<Utc>>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_opt_utc")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    bond_flags_updated_at: Option<Timestamp>,
     /// When apy-api last answered for `net_apy`. Older than a few minutes means those values are being reused because that API is failing.
-    net_apy_updated_at: Option<DateTime<Utc>>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_opt_utc")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    net_apy_updated_at: Option<Timestamp>,
     /// SIMD-0357 minimum balance by epoch, in lamports: rent of a v4 vote state plus the VAT of the next epoch. Includes the VAT also before Alpenglow burns it. `epoch_stats[].vat_eligible` compares `vote_account_lamports` against it. An epoch without a value is left out.
     vat_minimum_balances: BTreeMap<u64, Decimal>,
 }
@@ -71,7 +74,8 @@ pub struct QueryParams {
     /// Text search over validator name, vote account and identity. To also search other
     /// properties (datacenter location), set `search_properties=true`.
     query: Option<String>,
-    query_from_date: Option<DateTime<Utc>>,
+    #[param(value_type = Option<String>, format = DateTime)]
+    query_from_date: Option<Timestamp>,
     query_vote_accounts: Option<String>,
     query_identities: Option<String>,
     order_field: Option<OrderField>,
@@ -141,7 +145,7 @@ pub struct GetValidatorsConfig {
     pub query_client: Option<String>,
     pub query_block_engine: Option<String>,
     pub search_properties: Option<bool>,
-    pub query_from_date: Option<DateTime<Utc>>,
+    pub query_from_date: Option<Timestamp>,
     pub epochs: usize,
     pub with_operator_groups: bool,
 }
@@ -153,8 +157,8 @@ pub struct ValidatorsPage {
     /// Number of rows matching the query and filters, before `offset`/`limit`: validators, or
     /// top-level rows under `with_operator_groups`.
     pub total_count: usize,
-    pub bond_flags_updated_at: Option<DateTime<Utc>>,
-    pub net_apy_updated_at: Option<DateTime<Utc>>,
+    pub bond_flags_updated_at: Option<Timestamp>,
+    pub net_apy_updated_at: Option<Timestamp>,
     pub vat_minimum_balances: BTreeMap<u64, Decimal>,
 }
 
@@ -182,8 +186,12 @@ pub async fn get_validators(
         (
             cache.get_validators(),
             cache.get_validator_incidents(),
-            cache.bond_flags_updated_at().map(DateTime::<Utc>::from),
-            cache.net_apy_updated_at().map(DateTime::<Utc>::from),
+            cache
+                .bond_flags_updated_at()
+                .map(|t| Timestamp::try_from(t).unwrap()),
+            cache
+                .net_apy_updated_at()
+                .map(|t| Timestamp::try_from(t).unwrap()),
             cache.vat_minimum_balances.clone(),
         )
     };
@@ -225,7 +233,7 @@ pub async fn get_validators(
             match config.query_from_date {
                 Some(from_date) => v.epoch_stats.retain(|es| {
                     es.epoch_start_at
-                        .is_some_and(|start_at| start_at > to_jiff(from_date))
+                        .is_some_and(|start_at| start_at > from_date)
                 }),
                 None => v.epoch_stats.retain(|stats| stats.epoch >= min_epoch),
             }
@@ -769,8 +777,8 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
 
-    fn ts(secs: i64, nanos: u32) -> DateTime<Utc> {
-        DateTime::from_timestamp(secs, nanos).unwrap()
+    fn ts(secs: i64, nanos: u32) -> Timestamp {
+        Timestamp::from_nanosecond(secs as i128 * 1_000_000_000 + nanos as i128).unwrap()
     }
 
     #[test]

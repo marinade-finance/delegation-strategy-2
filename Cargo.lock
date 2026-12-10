@@ -381,13 +381,13 @@ dependencies = [
  "anyhow",
  "bincode",
  "borsh 1.8.1",
- "chrono",
  "clap",
  "csv",
  "env_logger",
  "jiff",
  "lazy_static",
  "log",
+ "marinade-utils",
  "openssl",
  "postgres-openssl",
  "prometheus",
@@ -1023,10 +1023,7 @@ checksum = "7e36cc9d416881d2e24f9a963be5fb1cd90966419ac844274161d10488b3e825"
 dependencies = [
  "android-tzdata",
  "iana-time-zone",
- "js-sys",
  "num-traits",
- "serde",
- "wasm-bindgen",
  "windows-targets 0.52.6",
 ]
 
@@ -3212,7 +3209,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "851ca9db4932932d69f3ea811b1abe63087a0f740a47692619dd40d4899b68be"
 dependencies = [
  "bytes",
- "chrono",
  "fallible-iterator",
  "jiff",
  "postgres-protocol",

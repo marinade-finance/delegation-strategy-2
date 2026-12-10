@@ -4,7 +4,7 @@ use crate::utils::order::{
     OrderDirection, OrderField, DEFAULT_ORDER_DIRECTION, DEFAULT_ORDER_FIELD,
 };
 use crate::utils::validator_groups::{page_groups, GetGroupsConfig, DEFAULT_LIMIT};
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use rust_decimal::prelude::*;
 use serde::{Deserialize, Serialize};
 use store::dto::ValidatorProviderGroupRecord;
@@ -22,7 +22,9 @@ pub struct ResponseProviders {
     current_epoch: Option<u64>,
     /// When apy-api last answered for the net APY the rates are derived from. Older than a few
     /// minutes means those values are being reused because that API is failing.
-    net_apy_updated_at: Option<DateTime<Utc>>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_opt_utc")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    net_apy_updated_at: Option<Timestamp>,
 }
 
 #[derive(Deserialize, Serialize, Debug, utoipa::IntoParams)]
@@ -68,7 +70,9 @@ pub async fn handler(
         let cache = &context.read().await.cache;
         (
             cache.get_provider_groups(),
-            cache.net_apy_updated_at().map(DateTime::<Utc>::from),
+            cache
+                .net_apy_updated_at()
+                .map(|t| Timestamp::try_from(t).unwrap()),
         )
     };
     let page = page_groups(groups, &config);
@@ -89,8 +93,8 @@ pub async fn handler(
 mod tests {
     use super::*;
 
-    fn ts(secs: i64, nanos: u32) -> DateTime<Utc> {
-        DateTime::from_timestamp(secs, nanos).unwrap()
+    fn ts(secs: i64, nanos: u32) -> Timestamp {
+        Timestamp::from_nanosecond(secs as i128 * 1_000_000_000 + nanos as i128).unwrap()
     }
 
     #[test]

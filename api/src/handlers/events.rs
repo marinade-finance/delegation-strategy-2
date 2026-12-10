@@ -1,6 +1,6 @@
 use crate::context::WrappedContext;
 use crate::utils::response::{resolve_from_epoch, response_error};
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use log::{error, info};
 use serde::{Deserialize, Serialize};
 use store::dto::EventEpochRecord;
@@ -19,7 +19,8 @@ pub struct QueryParams {
     /// Lower-bound epoch (inclusive). Mutually exclusive with `query_from_date`. Defaults to the last 90 epochs.
     query_from_epoch: Option<u64>,
     /// Lower-bound date (RFC3339), resolved to the first epoch ending on/after it. Mutually exclusive with `query_from_epoch`.
-    query_from_date: Option<DateTime<Utc>>,
+    #[param(value_type = Option<String>, format = DateTime)]
+    query_from_date: Option<Timestamp>,
 }
 
 impl QueryParams {
@@ -96,11 +97,11 @@ pub async fn handler(
 mod tests {
     use super::*;
 
-    fn ts(secs: i64, nanos: u32) -> DateTime<Utc> {
-        DateTime::from_timestamp(secs, nanos).unwrap()
+    fn ts(secs: i64, nanos: u32) -> Timestamp {
+        Timestamp::from_nanosecond(secs as i128 * 1_000_000_000 + nanos as i128).unwrap()
     }
 
-    async fn query(path: &str) -> Result<Option<DateTime<Utc>>, warp::Rejection> {
+    async fn query(path: &str) -> Result<Option<Timestamp>, warp::Rejection> {
         warp::test::request()
             .path(path)
             .filter(&warp::query::<QueryParams>())

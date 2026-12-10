@@ -1,6 +1,6 @@
 use crate::cache::DEFAULT_CACHE_EPOCHS;
 use crate::utils::response::response_error;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::Serialize;
 use store::dto::{GroupHistory, GroupHistoryEpoch};
 use warp::{
@@ -12,7 +12,9 @@ use warp::{
 pub struct ResponseGroupHistory {
     name: String,
     current_epoch: Option<u64>,
-    net_apy_updated_at: Option<DateTime<Utc>>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_opt_utc")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    net_apy_updated_at: Option<Timestamp>,
     epochs: Vec<GroupHistoryEpoch>,
 }
 
@@ -27,7 +29,7 @@ pub fn history_epochs(epochs: Option<usize>) -> Result<usize, String> {
 fn group_history_response(
     mut history: GroupHistory,
     epochs: usize,
-    net_apy_updated_at: Option<DateTime<Utc>>,
+    net_apy_updated_at: Option<Timestamp>,
 ) -> ResponseGroupHistory {
     let current_epoch = history.current_epoch;
     history
@@ -44,7 +46,7 @@ fn group_history_response(
 pub fn group_history_reply(
     history: Option<GroupHistory>,
     epochs: usize,
-    net_apy_updated_at: Option<DateTime<Utc>>,
+    net_apy_updated_at: Option<Timestamp>,
     not_found: impl FnOnce() -> String,
 ) -> WithStatus<Json> {
     match history {
@@ -60,8 +62,8 @@ pub fn group_history_reply(
 mod tests {
     use super::*;
 
-    fn ts(secs: i64, nanos: u32) -> DateTime<Utc> {
-        DateTime::from_timestamp(secs, nanos).unwrap()
+    fn ts(secs: i64, nanos: u32) -> Timestamp {
+        Timestamp::from_nanosecond(secs as i128 * 1_000_000_000 + nanos as i128).unwrap()
     }
 
     #[test]

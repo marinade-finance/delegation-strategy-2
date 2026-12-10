@@ -22,8 +22,8 @@ tokio-postgres = { workspace = true }
 openssl = { workspace = true }
 postgres-openssl = { workspace = true }
 store = { path = "../store" }
-chrono = { workspace = true }
 jiff = { workspace = true }
+marinade-utils = { workspace = true }
 tokio = { workspace = true }
 warp = { workspace = true }
 prometheus = { workspace = true }

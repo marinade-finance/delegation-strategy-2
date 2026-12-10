@@ -16,20 +16,19 @@ env_logger = "0.11.8"
 clap = { version = "4.5", features = ["derive", "env"] }
 rust_decimal = { version = "1.26", features = ["db-postgres"] }
 tokio = { version = "1", features = ["full"] }
-tokio-postgres = { version = "0.7.7", features = ["with-chrono-0_4", "with-jiff-0_2"] }
+tokio-postgres = { version = "0.7.7", features = ["with-jiff-0_2"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_yaml = "0.8"
 serde_json = "1.0"
 bincode = "1.3.3"
 reqwest = { version = "0.12.16", features = ["blocking", "json"] }
-chrono = { version = "=0.4.39", features = ["serde"] }
 jiff = { version = "0.2", default-features = false, features = ["std", "serde"] }
 marinade-utils = { git = "ssh://git@github.com/marinade-finance/rust-common.git", rev = "e13963b0aedc52f48e4e2dfe97dd824a6034935a", features = ["timefmt"] }
 openssl = "0.10.70"
 postgres-openssl = "0.5.1"
 borsh = "1.5"
 csv = "1.1"
-utoipa = { version = "5.4.0", features = ["chrono", "decimal"] }
+utoipa = { version = "5.4.0", features = ["decimal"] }
 solana-rpc-client = "4.4"
 solana-rpc-client-api = "4.4"
 solana-native-token = "3"

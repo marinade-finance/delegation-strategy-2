@@ -1,11 +1,10 @@
-use crate::utils::chrono_bridge::{to_chrono, to_jiff};
 use std::collections::HashMap;
 use std::convert::Infallible;
 
 use crate::metrics;
 use crate::utils::response::response_error;
 use crate::{cache::CachedMultiRunScores, context::WrappedContext};
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use store::dto::{ScoringRunRecord, ValidatorScoreRecord};
@@ -23,7 +22,8 @@ pub struct ResponseScoreBreakdowns {
 #[derive(Deserialize, Serialize, Debug, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct QueryParams {
-    query_from_date: Option<DateTime<Utc>>,
+    #[param(value_type = Option<String>, format = DateTime)]
+    query_from_date: Option<Timestamp>,
     query_vote_account: Option<String>,
 }
 
@@ -100,16 +100,14 @@ async fn get_and_validate_scores(
 }
 
 fn filter_scores_by_date(
-    from_date: DateTime<Utc>,
+    from_date: Timestamp,
     validator_scores: HashMap<Decimal, Vec<ValidatorScoreRecord>>,
 ) -> HashMap<Decimal, Vec<ValidatorScoreRecord>> {
     validator_scores
         .into_iter()
         .filter_map(|(key, v)| {
-            let filtered_records: Vec<ValidatorScoreRecord> = v
-                .into_iter()
-                .filter(|v| v.created_at > to_jiff(from_date))
-                .collect();
+            let filtered_records: Vec<ValidatorScoreRecord> =
+                v.into_iter().filter(|v| v.created_at > from_date).collect();
 
             if filtered_records.is_empty() {
                 None
@@ -203,7 +201,7 @@ fn compute_score_breakdowns(
                 target_stake_mnde: score.target_stake_vemnde,
                 target_stake_msol: score.target_stake_msol,
                 scoring_run_id: score.scoring_run_id,
-                created_at: to_chrono(score.created_at),
+                created_at: score.created_at,
                 epoch: scoring_run.epoch,
                 ui_id: scoring_run.ui_id.clone(),
             });
