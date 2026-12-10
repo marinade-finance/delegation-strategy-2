@@ -55,6 +55,11 @@ async fn epoch_stats_carry_the_slot_time_of_their_own_epoch() {
         slot_times(&client).await,
         vec![(EPOCH, Some(240.0)), (EPOCH - 1, Some(210.0))]
     );
+
+    client
+        .batch_execute(&format!("DROP SCHEMA {schema} CASCADE"))
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -73,6 +78,11 @@ async fn an_epoch_without_a_slot_time_row_is_null() {
         slot_times(&client).await,
         vec![(EPOCH, None), (EPOCH - 1, Some(210.0))]
     );
+
+    client
+        .batch_execute(&format!("DROP SCHEMA {schema} CASCADE"))
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -89,4 +99,9 @@ async fn only_the_external_source_is_served() {
 
     insert_slot_time(&client, EPOCH, VOTE_ACCOUNT, "external", 240.0).await;
     assert_eq!(slot_times(&client).await, vec![(EPOCH, Some(240.0))]);
+
+    client
+        .batch_execute(&format!("DROP SCHEMA {schema} CASCADE"))
+        .await
+        .unwrap();
 }

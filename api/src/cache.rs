@@ -295,7 +295,7 @@ impl Cache {
     }
 }
 
-// Cut by epoch, not count: the list skips epochs without data, so take(epochs) would widen it.
+// Keeps the epochs inside the other series' window; take(epochs) would widen it over gaps.
 fn slot_time_window(
     stats: &[SlotTimeStats],
     last_epoch: Option<u64>,

@@ -2397,7 +2397,7 @@ pub async fn load_block_production_stats(
     Ok(stats)
 }
 
-// Mirrors ds-sam stakeWeightedMedian (ds-sam-calc/src/blacklist/slow-slots.ts); change together.
+// Mirrors the ds-sam slow-slot blacklist median; change both together.
 pub fn stake_weighted_median(values: &[(f64, u64)]) -> Option<f64> {
     let mut staked: Vec<_> = values.iter().filter(|(_, stake)| *stake > 0).collect();
     staked.sort_by(|(a, _), (b, _)| a.total_cmp(b));
