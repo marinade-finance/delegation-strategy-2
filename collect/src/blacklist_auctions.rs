@@ -264,7 +264,7 @@ pub fn collect_blacklist_auctions(params: BlacklistAuctionsParams) -> anyhow::Re
         std::io::stdout(),
         &BlacklistAuctionsSnapshot {
             version: DATA_VERSION,
-            created_at: created_at.to_string(),
+            created_at: crate::timefmt::display_utc(created_at),
             runs,
             refused,
         },

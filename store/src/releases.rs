@@ -60,8 +60,9 @@ pub async fn store_releases(
     let snapshot_created_at: DateTime<Utc> =
         crate::utils::parse_snapshot_created_at(&snapshot.created_at)?;
     info!(
-        "Loaded the snapshot of {} releases, created at {snapshot_created_at}",
-        snapshot.releases.len()
+        "Loaded the snapshot of {} releases, created at {}",
+        snapshot.releases.len(),
+        collect::timefmt::display_utc(snapshot_created_at)
     );
 
     // Split by what the entry fills, because each set of columns is upserted on its own and one

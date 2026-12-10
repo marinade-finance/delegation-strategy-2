@@ -33,13 +33,14 @@ pub async fn store_slot_times(
         snapshot.version
     );
 
-    let snapshot_created_at: DateTime<Utc> = snapshot.created_at.parse()?;
+    let snapshot_created_at: DateTime<Utc> =
+        crate::utils::parse_snapshot_created_at(&snapshot.created_at)?;
 
     info!(
         "Loaded the {} slot times snapshot from epoch {}. Snapshot created at {} loaded at epoch {}, slot index {}. {} records.",
         snapshot.source,
         snapshot.from_epoch,
-        snapshot_created_at,
+        collect::timefmt::display_utc(snapshot_created_at),
         snapshot.loaded_at_epoch,
         snapshot.loaded_at_slot_index,
         snapshot.slot_times.len()

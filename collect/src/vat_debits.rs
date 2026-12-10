@@ -226,7 +226,7 @@ pub fn collect_vat_debits(
         &VatDebitsSnapshot {
             epoch,
             slot,
-            created_at: chrono::Utc::now().to_string(),
+            created_at: crate::timefmt::display_utc(chrono::Utc::now()),
             vote_accounts,
         },
     )?;
