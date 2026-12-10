@@ -1,9 +1,7 @@
 use crate::{common::*, solana_service::solana_client_with_timeout};
 use anyhow::Context;
 use clap::Parser;
-use google_cloud_bigquery::client::{Client as BqClient, ClientConfig as BqClientConfig};
-use google_cloud_bigquery::http::job::query::QueryRequest;
-use google_cloud_bigquery::query::row::Row;
+use google_cloud_bigquery::client::BigQuery as BqClient;
 use log::info;
 use serde::{Deserialize, Serialize};
 use serde_yaml;
@@ -66,8 +64,10 @@ pub struct ValidatorSettlement {
 }
 
 async fn create_bigquery_client() -> anyhow::Result<BqClient> {
-    let (config, _) = BqClientConfig::new_with_auth().await?;
-    Ok(BqClient::new(config).await?)
+    Ok(BqClient::builder()
+        .with_project_id(GOOGLE_BQ_PROJECT_ID)
+        .build()
+        .await?)
 }
 
 async fn query_validator_settlements(
@@ -91,30 +91,26 @@ async fn query_validator_settlements(
 
     info!("Executing query: {query}");
 
-    let request = QueryRequest {
-        query,
-        use_legacy_sql: false,
-        ..Default::default()
-    };
-
     let mut iter = bq_client
-        .query::<Row>(GOOGLE_BQ_PROJECT_ID, request)
+        .query(query)
+        .until_done()
         .await
-        .context("Failed to execute BigQuery query")?;
+        .context("Failed to execute BigQuery query")?
+        .read();
 
     let mut results = Vec::new();
     let mut row_count = 0;
 
-    while let Some(row) = iter.next().await? {
+    while let Some(row) = iter.next().await.transpose()? {
         row_count += 1;
 
-        let epoch_str = row.column::<String>(0).context("Failed to parse epoch")?;
+        let epoch_str = row.get::<String>(0).context("Failed to parse epoch")?;
         let vote_account = row
-            .column::<String>(1)
+            .get::<String>(1)
             .context("Failed to parse vote_account")?;
-        let reason = row.column::<String>(2).context("Failed to parse reason")?;
-        let meta = row.column::<String>(3).context("Failed to parse meta")?;
-        let amount_str = row.column::<String>(4).context("Failed to parse amount")?;
+        let reason = row.get::<String>(2).context("Failed to parse reason")?;
+        let meta = row.get::<String>(3).context("Failed to parse meta")?;
+        let amount_str = row.get::<String>(4).context("Failed to parse amount")?;
         let epoch: Epoch = epoch_str
             .parse()
             .context(format!("Failed to parse epoch '{epoch_str}' as u64"))?;

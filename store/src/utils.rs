@@ -18,9 +18,7 @@ use collect::validators_slot_times::SOURCE_EXTERNAL;
 use collect::vat::{
     vat_admissions, vat_runway_epochs, VatCandidate, VatMinimumBalance, VatRejection,
 };
-use google_cloud_bigquery::client::{Client as BqClient, ClientConfig as BqClientConfig};
-use google_cloud_bigquery::http::job::query::QueryRequest;
-use google_cloud_bigquery::query::row::Row;
+use google_cloud_bigquery::client::BigQuery as BqClient;
 use jiff::Timestamp;
 use rust_decimal::prelude::*;
 use std::sync::Arc;
@@ -897,8 +895,10 @@ pub async fn load_last_bigquery_epoch() -> anyhow::Result<Option<u64>> {
 }
 
 async fn read_last_bigquery_epoch() -> anyhow::Result<Option<u64>> {
-    let (config, _) = BqClientConfig::new_with_auth().await?;
-    let bq_client = BqClient::new(config).await?;
+    let bq_client = BqClient::builder()
+        .with_project_id(GOOGLE_BQ_PROJECT_ID)
+        .build()
+        .await?;
     let ds = format!("{GOOGLE_BQ_PROJECT_ID}.{GOOGLE_BQ_DATASET}");
     scalar_u64(
         &bq_client,
@@ -918,8 +918,10 @@ pub async fn load_latest_unique_delegators() -> anyhow::Result<HashMap<String, u
 }
 
 async fn read_latest_unique_delegators() -> anyhow::Result<HashMap<String, u64>> {
-    let (config, _) = BqClientConfig::new_with_auth().await?;
-    let bq_client = BqClient::new(config).await?;
+    let bq_client = BqClient::builder()
+        .with_project_id(GOOGLE_BQ_PROJECT_ID)
+        .build()
+        .await?;
 
     let project_table = format!("{GOOGLE_BQ_PROJECT_ID}.{GOOGLE_BQ_DATASET}.{STAKES_TABLE}");
 
@@ -942,20 +944,12 @@ async fn read_latest_unique_delegators() -> anyhow::Result<HashMap<String, u64>>
          GROUP BY vote_account"
     );
 
-    let request = QueryRequest {
-        query,
-        use_legacy_sql: false,
-        ..Default::default()
-    };
-
-    let mut iter = bq_client
-        .query::<Row>(GOOGLE_BQ_PROJECT_ID, request)
-        .await?;
+    let mut iter = bq_client.query(query).until_done().await?.read();
 
     let mut records: HashMap<String, u64> = Default::default();
-    while let Some(row) = iter.next().await? {
-        let vote_account = row.column::<String>(0)?;
-        let unique_delegators_str = row.column::<String>(1)?;
+    while let Some(row) = iter.next().await.transpose()? {
+        let vote_account = row.get::<String>(0)?;
+        let unique_delegators_str = row.get::<String>(1)?;
         records.insert(vote_account, unique_delegators_str.parse()?);
     }
 
@@ -966,17 +960,10 @@ async fn read_latest_unique_delegators() -> anyhow::Result<HashMap<String, u64>>
 const TAKE_RATE_WINDOW_DAYS: u64 = 30;
 
 async fn scalar_u64(bq_client: &BqClient, query: String) -> anyhow::Result<Option<u64>> {
-    let request = QueryRequest {
-        query,
-        use_legacy_sql: false,
-        ..Default::default()
-    };
-    let mut iter = bq_client
-        .query::<Row>(GOOGLE_BQ_PROJECT_ID, request)
-        .await?;
-    match iter.next().await? {
+    let mut iter = bq_client.query(query).until_done().await?.read();
+    match iter.next().await.transpose()? {
         Some(row) => Ok(row
-            .column::<Option<String>>(0)?
+            .get::<Option<String>>(0)?
             .map(|s| s.parse())
             .transpose()?),
         None => Ok(None),
@@ -1007,8 +994,10 @@ pub async fn load_take_rates() -> anyhow::Result<TakeRates> {
 }
 
 async fn read_take_rates() -> anyhow::Result<TakeRates> {
-    let (config, _) = BqClientConfig::new_with_auth().await?;
-    let bq_client = BqClient::new(config).await?;
+    let bq_client = BqClient::builder()
+        .with_project_id(GOOGLE_BQ_PROJECT_ID)
+        .build()
+        .await?;
 
     let ds = format!("{GOOGLE_BQ_PROJECT_ID}.{GOOGLE_BQ_DATASET}");
 

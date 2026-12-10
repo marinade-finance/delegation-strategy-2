@@ -61,4 +61,4 @@ bs58 = "0.5"
 anchor-lang = "1.2.1"
 jito-tip-distribution = { git = "https://github.com/jito-foundation/jito-programs", rev = "fc8a0d508c807740cbf606e6d664f8a4e7b8abab", features = ["no-entrypoint"] }
 jito-priority-fee-distribution = { git = "https://github.com/jito-foundation/jito-programs", rev = "fc8a0d508c807740cbf606e6d664f8a4e7b8abab", features = ["no-entrypoint"] }
-google-cloud-bigquery = "0.15"
+google-cloud-bigquery = "0.20"
