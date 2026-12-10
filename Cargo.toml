@@ -58,7 +58,7 @@ solana-config-interface = { version = "2", features = ["bincode"] }
 solana-commitment-config = "3.1"
 solana-feature-gate-interface = { version = "5", features = ["bincode"] }
 bs58 = "0.5"
-anchor-lang = "^0.31.1"
-jito-tip-distribution = { git = "https://github.com/jito-foundation/jito-programs", rev = "8f55af0a9b31ac2192415b59ce2c47329ee255a2", features = ["no-entrypoint"] }
-jito-priority-fee-distribution = { git = "https://github.com/jito-foundation/jito-programs", rev = "8f55af0a9b31ac2192415b59ce2c47329ee255a2", features = ["no-entrypoint"] }
+anchor-lang = "1.2.1"
+jito-tip-distribution = { git = "https://github.com/jito-foundation/jito-programs", rev = "fc8a0d508c807740cbf606e6d664f8a4e7b8abab", features = ["no-entrypoint"] }
+jito-priority-fee-distribution = { git = "https://github.com/jito-foundation/jito-programs", rev = "fc8a0d508c807740cbf606e6d664f8a4e7b8abab", features = ["no-entrypoint"] }
 google-cloud-bigquery = "0.15"
