@@ -27,10 +27,6 @@ fn precision(ts: Timestamp) -> usize {
 mod tests {
     use super::*;
 
-    fn ts(secs: i64, nanos: u32) -> Timestamp {
-        Timestamp::from_nanosecond(secs as i128 * 1_000_000_000 + nanos as i128).unwrap()
-    }
-
     #[test]
     fn display_utc_keeps_the_display_text() {
         let cases = [
@@ -61,7 +57,11 @@ mod tests {
             ),
         ];
         for (secs, nanos, expected) in cases {
-            assert_eq!(display_utc(ts(secs, nanos)), expected, "{secs} {nanos}");
+            assert_eq!(
+                display_utc(Timestamp::new(secs, nanos).unwrap()),
+                expected,
+                "{secs} {nanos}"
+            );
         }
     }
 }

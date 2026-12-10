@@ -777,9 +777,13 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
 
-    fn ts(secs: i64, nanos: u32) -> Timestamp {
-        Timestamp::from_nanosecond(secs as i128 * 1_000_000_000 + nanos as i128).unwrap()
-    }
+    use store::dto::{
+        client_label, client_lineage, client_vendor, IncidentRecord, ValidatorEpochStats,
+        ValidatorWarning, UNKNOWN_CLIENT_NAME,
+    };
+    use store::incidents::{
+        CommissionRaise, DowntimeInterval, EpochBlockProduction, EpochClientVersion,
+    };
 
     #[test]
     fn updated_at_fields_keep_timestamp_text() {
@@ -794,20 +798,16 @@ mod tests {
             net_apy_updated_at: at,
             vat_minimum_balances: BTreeMap::new(),
         };
-        let value = serde_json::to_value(response(Some(ts(1_785_456_000, 120_000_000)))).unwrap();
+        let value = serde_json::to_value(response(Some(
+            Timestamp::new(1_785_456_000, 120_000_000).unwrap(),
+        )))
+        .unwrap();
         assert_eq!(value["bond_flags_updated_at"], "2026-07-31T00:00:00.120Z");
         assert_eq!(value["net_apy_updated_at"], "2026-07-31T00:00:00.120Z");
         let value = serde_json::to_value(response(None)).unwrap();
         assert_eq!(value["bond_flags_updated_at"], serde_json::Value::Null);
         assert_eq!(value["net_apy_updated_at"], serde_json::Value::Null);
     }
-    use store::dto::{
-        client_label, client_lineage, client_vendor, IncidentRecord, ValidatorEpochStats,
-        ValidatorWarning, UNKNOWN_CLIENT_NAME,
-    };
-    use store::incidents::{
-        CommissionRaise, DowntimeInterval, EpochBlockProduction, EpochClientVersion,
-    };
 
     fn epoch_stat(epoch: u64, stake: i64) -> ValidatorEpochStats {
         ValidatorEpochStats {

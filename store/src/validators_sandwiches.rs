@@ -34,7 +34,7 @@ pub async fn store_sandwiches(
     info!(
         "Loaded the sandwiches snapshot from epoch {}. Snapshot created at {} loaded at epoch {}, slot index {}. {} records.",
         snapshot.from_epoch,
-        snapshot_created_at,
+        collect::timefmt::display_utc(snapshot_created_at),
         snapshot.loaded_at_epoch,
         snapshot.loaded_at_slot_index,
         snapshot.sandwiches.len()

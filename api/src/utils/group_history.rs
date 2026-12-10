@@ -62,10 +62,6 @@ pub fn group_history_reply(
 mod tests {
     use super::*;
 
-    fn ts(secs: i64, nanos: u32) -> Timestamp {
-        Timestamp::from_nanosecond(secs as i128 * 1_000_000_000 + nanos as i128).unwrap()
-    }
-
     #[test]
     fn net_apy_updated_at_keeps_timestamp_text() {
         let history = || GroupHistory {
@@ -73,7 +69,11 @@ mod tests {
             current_epoch: Some(100),
             epochs: Vec::new(),
         };
-        let response = group_history_response(history(), 1, Some(ts(1_785_456_000, 120_000_000)));
+        let response = group_history_response(
+            history(),
+            1,
+            Some(Timestamp::new(1_785_456_000, 120_000_000).unwrap()),
+        );
         let value = serde_json::to_value(response).unwrap();
         assert_eq!(value["net_apy_updated_at"], "2026-07-31T00:00:00.120Z");
         let value = serde_json::to_value(group_history_response(history(), 1, None)).unwrap();

@@ -1598,14 +1598,10 @@ mod tests {
         assert_eq!(node["children"][0], combo);
     }
 
-    fn ts(secs: i64, nanos: u32) -> Timestamp {
-        Timestamp::from_nanosecond(secs as i128 * 1_000_000_000 + nanos as i128).unwrap()
-    }
-
     const TS_120: &str = "2026-07-31T00:00:00.120Z";
 
     fn t120() -> Timestamp {
-        ts(1_785_456_000, 120_000_000)
+        Timestamp::new(1_785_456_000, 120_000_000).unwrap()
     }
 
     fn assert_fields<T: Serialize>(record: &T, fields: &[&str]) {
@@ -1917,7 +1913,11 @@ mod tests {
                 "created_at": text,
             });
             let record: ValidatorScoreV2Record = serde_json::from_value(json).unwrap();
-            assert_eq!(record.created_at, ts(secs, nanos), "{text}");
+            assert_eq!(
+                record.created_at,
+                Timestamp::new(secs, nanos).unwrap(),
+                "{text}"
+            );
         }
     }
 }

@@ -57,7 +57,7 @@ pub async fn store_take_rates(
     info!(
         "Loaded the snapshot from epoch {}. Snapshot created at {} loaded at epoch {}, slot index {}",
         snapshot.from_epoch,
-        snapshot_created_at,
+        collect::timefmt::display_utc(snapshot_created_at),
         snapshot.loaded_at_epoch,
         snapshot.loaded_at_slot_index
     );

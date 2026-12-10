@@ -172,10 +172,6 @@ pub async fn handler(
 mod tests {
     use super::*;
 
-    fn ts(secs: i64, nanos: u32) -> Timestamp {
-        Timestamp::from_nanosecond(secs as i128 * 1_000_000_000 + nanos as i128).unwrap()
-    }
-
     #[test]
     #[allow(deprecated)]
     fn score_breakdown_created_at_keeps_timestamp_text() {
@@ -201,7 +197,7 @@ mod tests {
             target_stake_mnde: 0,
             target_stake_msol: 0,
             scoring_run_id: 1,
-            created_at: ts(1_785_456_000, 120_000_000),
+            created_at: Timestamp::new(1_785_456_000, 120_000_000).unwrap(),
             epoch: 1,
             ui_id: "1".to_string(),
         };

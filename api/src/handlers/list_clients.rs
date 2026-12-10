@@ -91,10 +91,6 @@ pub async fn handler(
 mod tests {
     use super::*;
 
-    fn ts(secs: i64, nanos: u32) -> Timestamp {
-        Timestamp::from_nanosecond(secs as i128 * 1_000_000_000 + nanos as i128).unwrap()
-    }
-
     #[test]
     fn net_apy_updated_at_keeps_timestamp_text() {
         let response = |net_apy_updated_at| ResponseClients {
@@ -104,7 +100,10 @@ mod tests {
             current_epoch: None,
             net_apy_updated_at,
         };
-        let value = serde_json::to_value(response(Some(ts(1_785_456_000, 120_000_000)))).unwrap();
+        let value = serde_json::to_value(response(Some(
+            Timestamp::new(1_785_456_000, 120_000_000).unwrap(),
+        )))
+        .unwrap();
         assert_eq!(value["net_apy_updated_at"], "2026-07-31T00:00:00.120Z");
         let value = serde_json::to_value(response(None)).unwrap();
         assert_eq!(value["net_apy_updated_at"], serde_json::Value::Null);

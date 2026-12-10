@@ -2876,10 +2876,6 @@ pub async fn load_validators_aggregated_flat(
 mod tests {
     use super::*;
 
-    fn ts(secs: i64, nanos: u32) -> Timestamp {
-        Timestamp::from_nanosecond(secs as i128 * 1_000_000_000 + nanos as i128).unwrap()
-    }
-
     #[test]
     fn snapshot_created_at_parses_every_producer_shape() {
         let cases = [
@@ -2914,7 +2910,7 @@ mod tests {
         for (text, secs, nanos) in cases {
             assert_eq!(
                 parse_snapshot_created_at(text).unwrap(),
-                ts(secs, nanos),
+                Timestamp::new(secs, nanos).unwrap(),
                 "{text}"
             );
         }
@@ -2998,7 +2994,7 @@ mod tests {
         for (text, expected) in cases {
             assert_eq!(
                 parse_snapshot_created_at(text).ok(),
-                expected.map(|(secs, nanos)| ts(secs, nanos)),
+                expected.map(|(secs, nanos)| Timestamp::new(secs, nanos).unwrap()),
                 "{text}"
             );
         }

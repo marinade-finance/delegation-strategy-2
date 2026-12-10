@@ -206,10 +206,6 @@ pub fn collect_releases_info(
 mod tests {
     use super::*;
 
-    fn ts(secs: i64, nanos: u32) -> Timestamp {
-        Timestamp::from_nanosecond(secs as i128 * 1_000_000_000 + nanos as i128).unwrap()
-    }
-
     fn entry(released_at: Option<Timestamp>) -> ReleaseEntry {
         ReleaseEntry {
             client_lineage: "agave".to_string(),
@@ -222,7 +218,7 @@ mod tests {
         }
     }
 
-    const YAML_CASES: [(Option<(i64, u32)>, &str); 3] = [
+    const YAML_CASES: [(Option<(i64, i32)>, &str); 3] = [
         (
             Some((1_785_456_000, 0)),
             "---\nclient_lineage: agave\nclient_version: 4.2.2\nreleased_at: \"2026-07-31T00:00:00Z\"\nsfdp_floor_epoch: ~\nfeature_gate_epoch: ~\nrelease_url: ~\nsource: github\n",
@@ -240,7 +236,7 @@ mod tests {
     #[test]
     fn release_entry_yaml_keeps_timestamp_text() {
         for (released_at, expected) in YAML_CASES {
-            let released_at = released_at.map(|(secs, nanos)| ts(secs, nanos));
+            let released_at = released_at.map(|(secs, nanos)| Timestamp::new(secs, nanos).unwrap());
             assert_eq!(
                 serde_yaml::to_string(&entry(released_at)).unwrap(),
                 expected
@@ -254,7 +250,7 @@ mod tests {
             let parsed: ReleaseEntry = serde_yaml::from_str(yaml).unwrap();
             assert_eq!(
                 parsed.released_at,
-                released_at.map(|(secs, nanos)| ts(secs, nanos)),
+                released_at.map(|(secs, nanos)| Timestamp::new(secs, nanos).unwrap()),
                 "{yaml}"
             );
         }

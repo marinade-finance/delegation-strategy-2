@@ -442,10 +442,6 @@ pub fn collect_validators_info(
 mod tests {
     use super::*;
 
-    fn ts(secs: i64, nanos: u32) -> Timestamp {
-        Timestamp::from_nanosecond(secs as i128 * 1_000_000_000 + nanos as i128).unwrap()
-    }
-
     fn bond_json(updated_at: &str) -> String {
         format!(
             r#"{{"pubkey":"p","vote_account":"v","authority":"a","cpmpe":0.0,"max_stake_wanted":0.0,"epoch":1092,"funded_amount":0.0,"effective_amount":0.0,"remaining_witdraw_request_amount":0.0,"remainining_settlement_claim_amount":0.0,"updated_at":"{updated_at}","bond_type":"bidding"}}"#
@@ -456,7 +452,7 @@ mod tests {
     fn validator_bond_json_keeps_timestamp_text() {
         let mut bond: ValidatorBond =
             serde_json::from_str(&bond_json("2026-01-02T03:04:05Z")).unwrap();
-        bond.updated_at = ts(1_785_456_000, 120_000_000);
+        bond.updated_at = Timestamp::new(1_785_456_000, 120_000_000).unwrap();
         let value = serde_json::to_value(&bond).unwrap();
         assert_eq!(value["updated_at"], "2026-07-31T00:00:00.120Z");
     }
@@ -470,7 +466,11 @@ mod tests {
         ];
         for (text, secs, nanos) in cases {
             let bond: ValidatorBond = serde_json::from_str(&bond_json(text)).unwrap();
-            assert_eq!(bond.updated_at, ts(secs, nanos), "{text}");
+            assert_eq!(
+                bond.updated_at,
+                Timestamp::new(secs, nanos).unwrap(),
+                "{text}"
+            );
         }
     }
 }

@@ -144,10 +144,6 @@ impl ReleaseFetcher for GithubFetcher {
 mod tests {
     use super::*;
 
-    fn ts(secs: i64, nanos: u32) -> Timestamp {
-        Timestamp::from_nanosecond(secs as i128 * 1_000_000_000 + nanos as i128).unwrap()
-    }
-
     #[test]
     fn github_published_at_decodes() {
         let releases: Vec<GithubRelease> = serde_json::from_str(
@@ -157,7 +153,10 @@ mod tests {
             ]"#,
         )
         .unwrap();
-        assert_eq!(releases[0].published_at, Some(ts(1_704_067_200, 0)));
+        assert_eq!(
+            releases[0].published_at,
+            Some(Timestamp::new(1_704_067_200, 0).unwrap())
+        );
         assert_eq!(releases[1].published_at, None);
     }
 }

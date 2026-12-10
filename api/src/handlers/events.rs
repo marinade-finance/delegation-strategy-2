@@ -97,10 +97,6 @@ pub async fn handler(
 mod tests {
     use super::*;
 
-    fn ts(secs: i64, nanos: u32) -> Timestamp {
-        Timestamp::from_nanosecond(secs as i128 * 1_000_000_000 + nanos as i128).unwrap()
-    }
-
     async fn query(path: &str) -> Result<Option<Timestamp>, warp::Rejection> {
         warp::test::request()
             .path(path)
@@ -114,19 +110,19 @@ mod tests {
         let accepted = [
             (
                 "/?query_from_date=2024-01-01T00:00:00Z",
-                ts(1_704_067_200, 0),
+                Timestamp::new(1_704_067_200, 0).unwrap(),
             ),
             (
                 "/?query_from_date=2024-01-01T00:00:00.123Z",
-                ts(1_704_067_200, 123_000_000),
+                Timestamp::new(1_704_067_200, 123_000_000).unwrap(),
             ),
             (
                 "/?query_from_date=2024-01-01T00:00:00%2B00:00",
-                ts(1_704_067_200, 0),
+                Timestamp::new(1_704_067_200, 0).unwrap(),
             ),
             (
                 "/?query_from_date=2024-01-01T02:00:00%2B02:00",
-                ts(1_704_067_200, 0),
+                Timestamp::new(1_704_067_200, 0).unwrap(),
             ),
         ];
         for (path, expected) in accepted {
@@ -169,7 +165,11 @@ mod tests {
         for (value, expected) in cases {
             let path = format!("/?query_from_date={value}");
             let read = query(&path).await.ok().flatten();
-            assert_eq!(read, expected.map(|(s, n)| ts(s, n)), "{path}");
+            assert_eq!(
+                read,
+                expected.map(|(s, n)| Timestamp::new(s, n).unwrap()),
+                "{path}"
+            );
         }
     }
 }

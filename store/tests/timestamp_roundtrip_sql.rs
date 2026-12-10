@@ -3,10 +3,6 @@ mod common;
 use common::{migrated_client, skip_without_database};
 use jiff::Timestamp;
 
-fn ts(secs: i64, nanos: u32) -> Timestamp {
-    Timestamp::from_nanosecond(secs as i128 * 1_000_000_000 + nanos as i128).unwrap()
-}
-
 fn parts(t: Timestamp) -> (i64, u32) {
     let n = t.as_nanosecond();
     (
@@ -18,7 +14,7 @@ fn parts(t: Timestamp) -> (i64, u32) {
 #[test]
 fn timestamptz_encoding_truncates_toward_the_postgres_epoch() {
     use tokio_postgres::types::{private::BytesMut, ToSql, Type};
-    let cases: [(i64, u32, i64); 4] = [
+    let cases: [(i64, i32, i64); 4] = [
         (1_767_323_045, 999_999_999, 820_638_245_999_999),
         (1_767_323_045, 500, 820_638_245_000_000),
         (946_684_799, 999_999_900, 0),
@@ -26,7 +22,8 @@ fn timestamptz_encoding_truncates_toward_the_postgres_epoch() {
     ];
     for (secs, nanos, micros_since_2000) in cases {
         let mut buf = BytesMut::new();
-        ts(secs, nanos)
+        Timestamp::new(secs, nanos)
+            .unwrap()
             .to_sql(&Type::TIMESTAMPTZ, &mut buf)
             .unwrap();
         assert_eq!(
@@ -57,12 +54,20 @@ async fn timestamptz_round_trip_truncates_below_microseconds() {
     ];
     for ((secs, nanos), expected) in cases {
         let row = client
-            .query_one("SELECT $1::TIMESTAMPTZ", &[&ts(secs, nanos)])
+            .query_one(
+                "SELECT $1::TIMESTAMPTZ",
+                &[&Timestamp::new(secs, nanos).unwrap()],
+            )
             .await
             .unwrap();
         let read: Timestamp = row.get(0);
         assert_eq!(parts(read), expected, "{secs} {nanos}");
     }
+
+    client
+        .batch_execute(&format!("DROP SCHEMA {schema} CASCADE"))
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -73,8 +78,8 @@ async fn timestamptz_array_and_null_round_trip() {
     }
     let client = migrated_client(schema).await.unwrap();
 
-    let first = ts(1_785_456_000, 123_456_000);
-    let second = ts(-1, 500_000_000);
+    let first = Timestamp::new(1_785_456_000, 123_456_000).unwrap();
+    let second = Timestamp::new(-1, 500_000_000).unwrap();
     let read = |row: tokio_postgres::Row| -> Vec<Option<(i64, u32)>> {
         row.get::<_, Vec<Option<Timestamp>>>(0)
             .into_iter()
@@ -106,4 +111,9 @@ async fn timestamptz_array_and_null_round_trip() {
         read(row),
         vec![Some(parts(first)), None, Some(parts(second))]
     );
+
+    client
+        .batch_execute(&format!("DROP SCHEMA {schema} CASCADE"))
+        .await
+        .unwrap();
 }
