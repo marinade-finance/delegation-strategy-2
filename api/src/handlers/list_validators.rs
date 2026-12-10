@@ -773,7 +773,7 @@ mod tests {
     }
 
     #[test]
-    fn updated_at_fields_keep_chrono_timestamp_text() {
+    fn updated_at_fields_keep_timestamp_text() {
         let response = |at| ResponseValidators {
             validators: Vec::new(),
             validators_aggregated: Vec::new(),

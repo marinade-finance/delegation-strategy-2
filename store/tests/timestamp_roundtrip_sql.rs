@@ -11,6 +11,28 @@ fn parts(t: DateTime<Utc>) -> (i64, u32) {
     (t.timestamp(), t.timestamp_subsec_nanos())
 }
 
+#[test]
+fn timestamptz_encoding_truncates_toward_the_postgres_epoch() {
+    use tokio_postgres::types::{private::BytesMut, ToSql, Type};
+    let cases: [(i64, u32, i64); 4] = [
+        (1_767_323_045, 999_999_999, 820_638_245_999_999),
+        (1_767_323_045, 500, 820_638_245_000_000),
+        (946_684_799, 999_999_900, 0),
+        (946_684_799, 123_456_789, -876_543),
+    ];
+    for (secs, nanos, micros_since_2000) in cases {
+        let mut buf = BytesMut::new();
+        ts(secs, nanos)
+            .to_sql(&Type::TIMESTAMPTZ, &mut buf)
+            .unwrap();
+        assert_eq!(
+            buf.as_ref(),
+            micros_since_2000.to_be_bytes(),
+            "{secs} {nanos}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn timestamptz_round_trip_truncates_below_microseconds() {
     let schema = "ds_test_store_timestamp_roundtrip";

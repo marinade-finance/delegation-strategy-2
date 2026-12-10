@@ -17,7 +17,7 @@ mod tests {
     }
 
     #[test]
-    fn display_utc_matches_chrono_display() {
+    fn display_utc_keeps_the_display_text() {
         let cases = [
             (1_785_456_000, 0, "2026-07-31 00:00:00 UTC"),
             (1_785_456_000, 1, "2026-07-31 00:00:00.000000001 UTC"),
@@ -51,7 +51,7 @@ mod tests {
     }
 
     #[test]
-    fn rfc3339_offset_matches_chrono_to_rfc3339() {
+    fn rfc3339_offset_keeps_the_offset_text() {
         let cases = [
             (1_785_456_000, 0, "2026-07-31T00:00:00+00:00"),
             (1_785_456_000, 1, "2026-07-31T00:00:00.000000001+00:00"),

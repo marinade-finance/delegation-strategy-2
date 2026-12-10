@@ -65,7 +65,7 @@ mod tests {
     }
 
     #[test]
-    fn net_apy_updated_at_keeps_chrono_timestamp_text() {
+    fn net_apy_updated_at_keeps_timestamp_text() {
         let history = || GroupHistory {
             name: "OVH".to_string(),
             current_epoch: Some(100),

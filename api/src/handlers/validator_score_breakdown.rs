@@ -176,7 +176,7 @@ mod tests {
 
     #[test]
     #[allow(deprecated)]
-    fn score_breakdown_created_at_keeps_chrono_timestamp_text() {
+    fn score_breakdown_created_at_keeps_timestamp_text() {
         let breakdown = ScoreBreakdown {
             vote_account: "vote".to_string(),
             score: 0.0,

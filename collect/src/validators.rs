@@ -453,7 +453,7 @@ mod tests {
     }
 
     #[test]
-    fn validator_bond_json_keeps_chrono_timestamp_text() {
+    fn validator_bond_json_keeps_timestamp_text() {
         let mut bond: ValidatorBond =
             serde_json::from_str(&bond_json("2026-01-02T03:04:05Z")).unwrap();
         bond.updated_at = ts(1_785_456_000, 120_000_000);

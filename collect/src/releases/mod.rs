@@ -237,7 +237,7 @@ mod tests {
     ];
 
     #[test]
-    fn release_entry_yaml_keeps_chrono_timestamp_text() {
+    fn release_entry_yaml_keeps_timestamp_text() {
         for (released_at, expected) in YAML_CASES {
             let released_at = released_at.map(|(secs, nanos)| ts(secs, nanos));
             assert_eq!(

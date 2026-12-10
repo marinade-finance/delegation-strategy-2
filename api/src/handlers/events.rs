@@ -109,7 +109,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn query_from_date_decodes_like_chrono() {
+    async fn query_from_date_decodes() {
         let accepted = [
             (
                 "/?query_from_date=2024-01-01T00:00:00Z",

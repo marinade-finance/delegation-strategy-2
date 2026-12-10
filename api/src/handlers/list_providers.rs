@@ -94,7 +94,7 @@ mod tests {
     }
 
     #[test]
-    fn net_apy_updated_at_keeps_chrono_timestamp_text() {
+    fn net_apy_updated_at_keeps_timestamp_text() {
         let response = |net_apy_updated_at| ResponseProviders {
             providers: Vec::new(),
             total_count: 0,

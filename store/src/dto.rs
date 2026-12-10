@@ -1572,7 +1572,7 @@ mod tests {
     }
 
     #[test]
-    fn timestamps_serialize_with_chrono_fraction_widths() {
+    fn timestamps_serialize_with_padded_fraction_widths() {
         let cases = [
             (1_785_456_000, 0, "2026-07-31T00:00:00Z"),
             (1_785_456_000, 1, "2026-07-31T00:00:00.000000001Z"),
