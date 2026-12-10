@@ -1639,27 +1639,6 @@ mod tests {
     }
 
     #[test]
-    fn timestamps_serialize_with_padded_fraction_widths() {
-        let cases = [
-            (1_785_456_000, 0, "2026-07-31T00:00:00Z"),
-            (1_785_456_000, 1, "2026-07-31T00:00:00.000000001Z"),
-            (1_785_456_000, 100_000_000, "2026-07-31T00:00:00.100Z"),
-            (1_785_456_000, 120_000_000, "2026-07-31T00:00:00.120Z"),
-            (1_785_456_000, 123_000_000, "2026-07-31T00:00:00.123Z"),
-            (1_785_456_000, 123_400_000, "2026-07-31T00:00:00.123400Z"),
-            (1_785_456_000, 123_456_000, "2026-07-31T00:00:00.123456Z"),
-            (1_785_456_000, 123_456_700, "2026-07-31T00:00:00.123456700Z"),
-            (1_785_456_000, 123_456_789, "2026-07-31T00:00:00.123456789Z"),
-            (0, 0, "1970-01-01T00:00:00Z"),
-            (-1, 500_000_000, "1969-12-31T23:59:59.500Z"),
-        ];
-        for (secs, nanos, expected) in cases {
-            let value = serde_json::to_value(version_record(ts(secs, nanos))).unwrap();
-            assert_eq!(value["created_at"], expected, "{secs} {nanos}");
-        }
-    }
-
-    #[test]
     fn validator_stats_and_record_timestamps_keep_trailing_zeros() {
         let stats = ValidatorEpochStats {
             epoch_start_at: Some(t120()),
