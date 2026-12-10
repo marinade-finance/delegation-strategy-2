@@ -208,7 +208,7 @@ pub fn collect_take_rates_info(
     let client =
         solana_client_with_timeout(common_params.rpc_url()?, timeout, common_params.commitment);
 
-    let created_at = chrono::Utc::now();
+    let created_at = jiff::Timestamp::now();
     let current_epoch_info = client.get_epoch_info()?;
     info!("Current epoch: {current_epoch_info:?}");
     let from_epoch = take_rates_params.from_epoch.unwrap_or_else(|| {
@@ -237,7 +237,7 @@ pub fn collect_take_rates_info(
             from_epoch,
             loaded_at_epoch: current_epoch_info.epoch,
             loaded_at_slot_index: current_epoch_info.slot_index,
-            created_at: crate::timefmt::rfc3339_offset(created_at),
+            created_at: marinade_utils::timefmt::format_utc_offset(created_at),
             rewards,
         },
     )?;

@@ -1,8 +1,8 @@
 use crate::common::CommonParams;
 use crate::solana_service::solana_client;
 use crate::validator_version::ValidatorVersion;
-use chrono::{DateTime, Utc};
 use clap::Parser;
+use jiff::Timestamp;
 use log::info;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -42,7 +42,8 @@ pub struct ReleaseEntry {
     pub client_version: ValidatorVersion,
     /// Publish time. The epoch it falls in is resolved when the snapshot is stored, against the
     /// `epochs` table this crate cannot reach.
-    pub released_at: Option<DateTime<Utc>>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_opt_utc")]
+    pub released_at: Option<Timestamp>,
     /// First epoch SFDP required this version.
     pub sfdp_floor_epoch: Option<u64>,
     /// First epoch the cluster's feature gates required this version.
@@ -143,7 +144,7 @@ pub fn collect_releases_info(
     common_params: CommonParams,
     params: ReleasesParams,
 ) -> anyhow::Result<()> {
-    let created_at = Utc::now();
+    let created_at = Timestamp::now();
     let mut fetchers: Vec<Box<dyn ReleaseFetcher>> = Vec::new();
 
     for name in &params.sources {
@@ -193,7 +194,7 @@ pub fn collect_releases_info(
         std::io::stdout(),
         &ReleasesSnapshot {
             version: DATA_VERSION,
-            created_at: crate::timefmt::rfc3339_offset(created_at),
+            created_at: marinade_utils::timefmt::format_utc_offset(created_at),
             releases,
         },
     )?;
@@ -205,11 +206,11 @@ pub fn collect_releases_info(
 mod tests {
     use super::*;
 
-    fn ts(secs: i64, nanos: u32) -> DateTime<Utc> {
-        DateTime::from_timestamp(secs, nanos).unwrap()
+    fn ts(secs: i64, nanos: u32) -> Timestamp {
+        Timestamp::from_nanosecond(secs as i128 * 1_000_000_000 + nanos as i128).unwrap()
     }
 
-    fn entry(released_at: Option<DateTime<Utc>>) -> ReleaseEntry {
+    fn entry(released_at: Option<Timestamp>) -> ReleaseEntry {
         ReleaseEntry {
             client_lineage: "agave".to_string(),
             client_version: "4.2.2".parse().unwrap(),

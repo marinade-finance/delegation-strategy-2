@@ -2,7 +2,7 @@ use super::{firedancer_lineage, ReleaseEntry, ReleaseFetcher, ReleaseSource};
 use crate::common::{retry_blocking, QuadraticBackoffStrategy};
 use crate::validator_version::ValidatorVersion;
 use anyhow::Context;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use log::{debug, info, warn};
 use serde::Deserialize;
 use std::time::Duration;
@@ -22,7 +22,7 @@ const REPOS: [(&str, Option<&str>); 2] = [
 #[derive(Debug, Deserialize)]
 struct GithubRelease {
     tag_name: String,
-    published_at: Option<DateTime<Utc>>,
+    published_at: Option<Timestamp>,
     #[serde(default)]
     draft: bool,
     html_url: Option<String>,
@@ -144,8 +144,8 @@ impl ReleaseFetcher for GithubFetcher {
 mod tests {
     use super::*;
 
-    fn ts(secs: i64, nanos: u32) -> DateTime<Utc> {
-        DateTime::from_timestamp(secs, nanos).unwrap()
+    fn ts(secs: i64, nanos: u32) -> Timestamp {
+        Timestamp::from_nanosecond(secs as i128 * 1_000_000_000 + nanos as i128).unwrap()
     }
 
     #[test]

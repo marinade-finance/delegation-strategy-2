@@ -40,7 +40,7 @@ pub async fn store_slot_times(
         "Loaded the {} slot times snapshot from epoch {}. Snapshot created at {} loaded at epoch {}, slot index {}. {} records.",
         snapshot.source,
         snapshot.from_epoch,
-        collect::timefmt::display_utc(snapshot_created_at),
+        collect::timefmt::display_utc(crate::utils::to_jiff(snapshot_created_at)),
         snapshot.loaded_at_epoch,
         snapshot.loaded_at_slot_index,
         snapshot.slot_times.len()

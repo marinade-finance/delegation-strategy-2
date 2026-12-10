@@ -219,7 +219,7 @@ impl Github {
 
 pub fn collect_blacklist_auctions(params: BlacklistAuctionsParams) -> anyhow::Result<()> {
     info!("Collecting the blacklist listings of the applied SAM auctions");
-    let created_at = chrono::Utc::now();
+    let created_at = jiff::Timestamp::now();
     let github = Github {
         client: github_client(Duration::from_secs(HTTP_TIMEOUT_S))?,
         params,

@@ -1,19 +1,34 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
-pub fn display_utc(ts: DateTime<Utc>) -> String {
-    ts.to_string()
+pub fn display_utc(ts: Timestamp) -> String {
+    let format = match precision(ts) {
+        0 => "%Y-%m-%d %H:%M:%S UTC",
+        3 => "%Y-%m-%d %H:%M:%S%.3f UTC",
+        6 => "%Y-%m-%d %H:%M:%S%.6f UTC",
+        _ => "%Y-%m-%d %H:%M:%S%.9f UTC",
+    };
+    ts.strftime(format).to_string()
 }
 
-pub fn rfc3339_offset(ts: DateTime<Utc>) -> String {
-    ts.to_rfc3339()
+fn precision(ts: Timestamp) -> usize {
+    let nanos = ts.subsec_nanosecond().unsigned_abs();
+    if nanos == 0 {
+        0
+    } else if nanos.is_multiple_of(1_000_000) {
+        3
+    } else if nanos.is_multiple_of(1_000) {
+        6
+    } else {
+        9
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn ts(secs: i64, nanos: u32) -> DateTime<Utc> {
-        DateTime::from_timestamp(secs, nanos).unwrap()
+    fn ts(secs: i64, nanos: u32) -> Timestamp {
+        Timestamp::from_nanosecond(secs as i128 * 1_000_000_000 + nanos as i128).unwrap()
     }
 
     #[test]
@@ -82,7 +97,11 @@ mod tests {
             (-1, 500_000_000, "1969-12-31T23:59:59.500+00:00"),
         ];
         for (secs, nanos, expected) in cases {
-            assert_eq!(rfc3339_offset(ts(secs, nanos)), expected, "{secs} {nanos}");
+            assert_eq!(
+                marinade_utils::timefmt::format_utc_offset(ts(secs, nanos)),
+                expected,
+                "{secs} {nanos}"
+            );
         }
     }
 }

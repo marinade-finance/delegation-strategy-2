@@ -145,7 +145,7 @@ pub fn collect_validator_events_info(
     let client =
         solana_client_with_timeout(common_params.rpc_url()?, timeout, common_params.commitment);
 
-    let created_at = chrono::Utc::now();
+    let created_at = jiff::Timestamp::now();
     let current_epoch_info = client.get_epoch_info()?;
     info!("Current epoch: {current_epoch_info:?}");
     let from_epoch = events_params.from_epoch.unwrap_or_else(|| {

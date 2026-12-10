@@ -88,6 +88,14 @@ pub fn parse_snapshot_created_at(text: &str) -> Result<DateTime<Utc>, chrono::Pa
     text.parse()
 }
 
+pub fn to_jiff(t: DateTime<Utc>) -> jiff::Timestamp {
+    jiff::Timestamp::from_nanosecond(t.timestamp_nanos_opt().unwrap() as i128).unwrap()
+}
+
+pub fn to_chrono(t: jiff::Timestamp) -> DateTime<Utc> {
+    DateTime::from_timestamp_nanos(t.as_nanosecond() as i64)
+}
+
 impl<'a> InsertQueryCombiner<'a> {
     pub fn new(table_name: String, columns: String) -> Self {
         Self {

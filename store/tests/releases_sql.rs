@@ -51,7 +51,7 @@ fn entry(client_lineage: &str, client_version: &str, source: ReleaseSource) -> R
 
 fn shipped(version: &str, released_at: DateTime<Utc>) -> ReleaseEntry {
     ReleaseEntry {
-        released_at: Some(released_at),
+        released_at: Some(store::utils::to_jiff(released_at)),
         ..entry("agave", version, ReleaseSource::Github)
     }
 }
@@ -365,11 +365,11 @@ async fn the_client_filter_narrows_to_one_lineage() {
         schema,
         vec![
             ReleaseEntry {
-                released_at: Some(epoch_start(1030)),
+                released_at: Some(store::utils::to_jiff(epoch_start(1030))),
                 ..entry("agave", "4.2.2", ReleaseSource::Github)
             },
             ReleaseEntry {
-                released_at: Some(epoch_start(1030)),
+                released_at: Some(store::utils::to_jiff(epoch_start(1030))),
                 ..entry("frankendancer", "0.1106.40201", ReleaseSource::Github)
             },
         ],

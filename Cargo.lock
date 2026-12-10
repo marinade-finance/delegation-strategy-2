@@ -1083,14 +1083,15 @@ dependencies = [
  "anyhow",
  "bincode",
  "bs58",
- "chrono",
  "clap",
  "ds-csv",
  "env_logger",
  "google-cloud-bigquery",
+ "jiff",
  "jito-priority-fee-distribution",
  "jito-tip-distribution",
  "log",
+ "marinade-utils",
  "reqwest",
  "rust_decimal",
  "serde",
@@ -2755,6 +2756,15 @@ name = "lru-slab"
 version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "112b39cec0b298b6c1999fee3e31427f74f676e4cb9879ed1a121b43661a4154"
+
+[[package]]
+name = "marinade-utils"
+version = "0.9.0"
+source = "git+ssh://git@github.com/marinade-finance/rust-common.git?rev=e13963b0aedc52f48e4e2dfe97dd824a6034935a#e13963b0aedc52f48e4e2dfe97dd824a6034935a"
+dependencies = [
+ "jiff",
+ "serde",
+]
 
 [[package]]
 name = "md-5"
@@ -6380,7 +6390,9 @@ dependencies = [
  "env_logger",
  "google-cloud-bigquery",
  "include_dir",
+ "jiff",
  "log",
+ "marinade-utils",
  "openssl",
  "postgres-openssl",
  "redis 0.23.3",

@@ -32,7 +32,7 @@ fn to_row(entry: &ReleaseEntry) -> ReleaseRow {
     ReleaseRow {
         client_lineage: entry.client_lineage.clone(),
         client_version: entry.client_version.to_string(),
-        released_at: entry.released_at,
+        released_at: entry.released_at.map(crate::utils::to_chrono),
         release_url: entry.release_url.clone(),
         sfdp_floor_epoch: entry.sfdp_floor_epoch.map(Decimal::from),
         feature_gate_epoch: entry.feature_gate_epoch.map(Decimal::from),
@@ -62,7 +62,7 @@ pub async fn store_releases(
     info!(
         "Loaded the snapshot of {} releases, created at {}",
         snapshot.releases.len(),
-        collect::timefmt::display_utc(snapshot_created_at)
+        collect::timefmt::display_utc(crate::utils::to_jiff(snapshot_created_at))
     );
 
     // Split by what the entry fills, because each set of columns is upserted on its own and one

@@ -4,9 +4,8 @@ use crate::solana_service::solana_client_with_timeout;
 use crate::solana_service::*;
 use crate::validators_performance::{validators_performance, ValidatorPerformance};
 use crate::whois_service::*;
-use chrono::DateTime;
-use chrono::Utc;
 use clap::Parser;
+use jiff::Timestamp;
 use log::{info, warn};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -85,7 +84,8 @@ pub struct ValidatorBond {
     pub authority: String,
     pub cpmpe: Decimal,
     pub max_stake_wanted: Decimal,
-    pub updated_at: DateTime<Utc>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+    pub updated_at: Timestamp,
     pub epoch: u64,
     pub funded_amount: Decimal,
     pub effective_amount: Decimal,
@@ -210,7 +210,7 @@ pub fn collect_validators_info(
         common_params.commitment,
     );
 
-    let created_at = chrono::Utc::now();
+    let created_at = Timestamp::now();
     let current_epoch_info = client.get_epoch_info()?;
     info!("Current epoch: {current_epoch_info:?}");
 
@@ -442,8 +442,8 @@ pub fn collect_validators_info(
 mod tests {
     use super::*;
 
-    fn ts(secs: i64, nanos: u32) -> DateTime<Utc> {
-        DateTime::from_timestamp(secs, nanos).unwrap()
+    fn ts(secs: i64, nanos: u32) -> Timestamp {
+        Timestamp::from_nanosecond(secs as i128 * 1_000_000_000 + nanos as i128).unwrap()
     }
 
     fn bond_json(updated_at: &str) -> String {

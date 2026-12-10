@@ -342,7 +342,7 @@ pub fn collect_validators_performance_info(
         common_params.commitment,
     );
 
-    let created_at = chrono::Utc::now();
+    let created_at = jiff::Timestamp::now();
     let current_epoch_info = client.get_epoch_info()?;
     let epoch = performance_params.epoch.unwrap_or(current_epoch_info.epoch);
     info!("Current epoch: {current_epoch_info:?}");

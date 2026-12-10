@@ -126,8 +126,8 @@ pub async fn store_uptime(
 
         debug!(
             "found uptime record: {id} {vote_account} {status} {} {}",
-            collect::timefmt::display_utc(start_at),
-            collect::timefmt::display_utc(end_at)
+            collect::timefmt::display_utc(crate::utils::to_jiff(start_at)),
+            collect::timefmt::display_utc(crate::utils::to_jiff(end_at))
         );
     }
 

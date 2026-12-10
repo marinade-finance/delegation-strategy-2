@@ -184,7 +184,7 @@ pub fn collect_validator_sandwiches_info(
     let rpc_client =
         solana_client_with_timeout(common_params.rpc_url()?, timeout, common_params.commitment);
 
-    let created_at = chrono::Utc::now();
+    let created_at = jiff::Timestamp::now();
     let current_epoch_info = rpc_client.get_epoch_info()?;
     let from_epoch = sandwiches_params.from_epoch.unwrap_or_else(|| {
         current_epoch_info
