@@ -37,7 +37,7 @@ impl ReleaseSource {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ReleaseEntry {
-    /// agave | frankendancer | firedancer | sig, matching `ClientId::groupings()`.
+    /// agave | frankendancer | firedancer | mithril | sig, matching `ClientId::groupings()`.
     pub client_lineage: String,
     pub client_version: ValidatorVersion,
     /// Publish time. The epoch it falls in is resolved when the snapshot is stored, against the

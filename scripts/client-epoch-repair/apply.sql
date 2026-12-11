@@ -1,4 +1,5 @@
 -- psql -v epoch=1063 [-v dry_run=1] -f apply.sql
+-- Unlike update_clients_from_versions it cannot resolve NULL-id rows via the registry: avoid such epochs.
 \set ON_ERROR_STOP on
 BEGIN;
 
