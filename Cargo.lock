@@ -6267,6 +6267,7 @@ dependencies = [
  "anyhow",
  "bincode",
  "borsh",
+ "bytes",
  "clap",
  "collect",
  "ds-csv",

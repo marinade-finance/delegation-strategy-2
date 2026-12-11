@@ -29,3 +29,6 @@ marinade-utils = { workspace = true }
 csv = { package = "ds-csv", path = "../csv" }
 utoipa = { workspace = true }
 include_dir = { workspace = true }
+
+[dev-dependencies]
+bytes = { workspace = true }

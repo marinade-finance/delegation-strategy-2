@@ -13,7 +13,8 @@ fn parts(t: Timestamp) -> (i64, u32) {
 
 #[test]
 fn timestamptz_encoding_truncates_toward_the_postgres_epoch() {
-    use tokio_postgres::types::{private::BytesMut, ToSql, Type};
+    use bytes::BytesMut;
+    use tokio_postgres::types::{ToSql, Type};
     let cases: [(i64, i32, i64); 4] = [
         (1_767_323_045, 999_999_999, 820_638_245_999_999),
         (1_767_323_045, 500, 820_638_245_000_000),
