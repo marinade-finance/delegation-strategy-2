@@ -447,6 +447,8 @@ impl ClientId {
             12 => ClientGrouping::new("bam", "firedancer", Some("JitoBAM")),
             13 => ClientGrouping::new("raiku", "agave", Some("Raiku")),
             14 => ClientGrouping::new("bam", "frankendancer", Some("JitoBAM")),
+            15 => ClientGrouping::new("mithril", "mithril", None),
+            16 => ClientGrouping::new("harmonic", "mithril", Some("Harmonic")),
             _ => return None,
         })
     }
@@ -1899,6 +1901,14 @@ mod tests {
         );
         assert_eq!(resolve_client_id(Some("Rakurai")).name(), Some("Rakurai"));
         assert_eq!(
+            resolve_client_id(Some("Unknown(15)")).name(),
+            Some("Mithril")
+        );
+        assert_eq!(
+            resolve_client_id(Some("Unknown(16)")).name(),
+            Some("MithrilHarmonic")
+        );
+        assert_eq!(
             resolve_client_id(Some("AgaveBam")).name(),
             Some("Agave Bam")
         );
@@ -1929,6 +1939,10 @@ mod tests {
         assert_eq!(label("Firedancer"), some("Firedancer"));
         assert_eq!(label("Unknown(9)"), some("Firedancer + Harmonic"));
         assert_eq!(label("Sig"), some("Sig"));
+        assert_eq!(label("Mithril"), some("Mithril"));
+        assert_eq!(label("Unknown(15)"), some("Mithril"));
+        assert_eq!(label("MithrilHarmonic"), some("Mithril + Harmonic"));
+        assert_eq!(label("Unknown(16)"), some("Mithril + Harmonic"));
         assert_eq!(label("Unknown(86)"), None);
         assert_eq!(resolve_client_id(None).label(None), None);
     }
@@ -2029,6 +2043,14 @@ mod tests {
             resolve_client_id(Some("Unknown(8)")).vendor(),
             Some("rakurai")
         );
+        for (raw, id) in [
+            ("Unknown(15)", 15),
+            ("Mithril", 15),
+            ("Unknown(16)", 16),
+            ("MithrilHarmonic", 16),
+        ] {
+            assert_eq!(resolve_client_id(Some(raw)), ClientId::Registered(id));
+        }
     }
 
     #[test]
@@ -2045,9 +2067,12 @@ mod tests {
 
     #[test]
     fn vendor_groups_harmonic_across_lineages() {
-        for id in [9, 10, 11] {
+        for id in [9, 10, 11, 16] {
             assert_eq!(ClientId::Registered(id).vendor(), Some("harmonic"));
         }
+        assert_eq!(ClientId::Registered(16).lineage(None), Some("mithril"));
+        assert_eq!(ClientId::Registered(15).vendor(), Some("mithril"));
+        assert_eq!(ClientId::Registered(15).lineage(None), Some("mithril"));
         assert_eq!(ClientId::Registered(9).lineage(None), Some("firedancer"));
         assert_eq!(ClientId::Registered(10).lineage(None), Some("agave"));
         assert_eq!(
