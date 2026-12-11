@@ -1,8 +1,6 @@
 use crate::common::{with_bigquery_timeout, BIGQUERY_READ_TIMEOUT};
 use anyhow::{bail, Context};
-use google_cloud_bigquery::client::{Client as BqClient, ClientConfig as BqClientConfig};
-use google_cloud_bigquery::http::job::query::QueryRequest;
-use google_cloud_bigquery::query::row::Row;
+use google_cloud_bigquery::client::BigQuery as BqClient;
 use log::{info, warn};
 use solana_clock::{Epoch, Slot};
 use solana_commitment_config::CommitmentConfig;
@@ -21,8 +19,10 @@ pub(crate) const TESTNET_GENESIS_HASH: &str = "4uhcVJyU9pJkvQyS88uRDiswHXSCkY3zQ
 pub type VoteLeaderSlots = HashMap<String, Vec<Slot>>;
 
 pub(crate) async fn create_bigquery_client() -> anyhow::Result<BqClient> {
-    let (config, _) = BqClientConfig::new_with_auth().await?;
-    Ok(BqClient::new(config).await?)
+    Ok(BqClient::builder()
+        .with_project_id(GOOGLE_BQ_PROJECT_ID)
+        .build()
+        .await?)
 }
 
 /// `None` while the ETL has not loaded the epoch yet.
@@ -37,23 +37,18 @@ async fn query_vote_leader_slots(
          FROM `{GOOGLE_BQ_PROJECT_ID}.{dataset}.leader_schedule` \
          WHERE epoch = {epoch}"
     );
-    let request = QueryRequest {
-        query,
-        use_legacy_sql: false,
-        ..Default::default()
-    };
     let mut iter = bq_client
-        .query::<Row>(GOOGLE_BQ_PROJECT_ID, request)
+        .query(query)
+        .until_done()
         .await
-        .context("Failed to query the leader schedule")?;
+        .context("Failed to query the leader schedule")?
+        .read();
 
     let mut schedule = VoteLeaderSlots::new();
     let mut seen_slots = HashSet::new();
-    while let Some(row) = iter.next().await? {
-        let vote_pubkey = row
-            .column::<String>(0)
-            .context("Failed to read vote_pubkey")?;
-        let raw_slot = row.column::<String>(1).context("Failed to read slot")?;
+    while let Some(row) = iter.next().await.transpose()? {
+        let vote_pubkey = row.get::<String>(0).context("Failed to read vote_pubkey")?;
+        let raw_slot = row.get::<String>(1).context("Failed to read slot")?;
         let slot: Slot = raw_slot
             .parse()
             .context(format!("Failed to parse slot '{raw_slot}'"))?;

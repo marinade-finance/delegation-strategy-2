@@ -1,6 +1,6 @@
 use crate::dto::ValidatorRecord;
 use crate::utils::last_reported_epoch;
-use chrono::{DateTime, Duration, Utc};
+use jiff::{SignedDuration, Timestamp};
 use rust_decimal::prelude::*;
 use std::collections::HashMap;
 
@@ -13,7 +13,7 @@ const DAYS_30: i64 = 30;
 pub(crate) fn delta_epochs<'a>(
     validators: impl IntoIterator<Item = &'a ValidatorRecord>,
 ) -> (Option<u64>, Option<u64>) {
-    let mut ends: HashMap<u64, DateTime<Utc>> = Default::default();
+    let mut ends: HashMap<u64, Timestamp> = Default::default();
     for stats in validators
         .into_iter()
         .flat_map(|validator| &validator.epoch_stats)
@@ -27,7 +27,7 @@ pub(crate) fn delta_epochs<'a>(
         return (None, None);
     };
     let newest_ended_before = |days| {
-        let cutoff = latest_end - Duration::days(days);
+        let cutoff = latest_end - SignedDuration::from_hours(24 * days);
         ends.iter()
             .filter(|(_, epoch_end_at)| **epoch_end_at <= cutoff)
             .map(|(epoch, _)| *epoch)
@@ -81,7 +81,7 @@ mod tests {
     ) -> ValidatorRecord {
         // Fixed, and shared by every record a test builds: the windows land on exact epoch
         // boundaries, so two instants microseconds apart decide them differently.
-        let latest_end = DateTime::from_timestamp(1_700_000_000, 0).unwrap();
+        let latest_end = Timestamp::from_second(1_700_000_000).unwrap();
 
         ValidatorRecord {
             vote_account: vote_account.to_string(),
@@ -91,8 +91,10 @@ mod tests {
                     epoch: *epoch,
                     epoch_end_at: Some(
                         latest_end
-                            - Duration::days(stale_days)
-                            - Duration::seconds((CURRENT_EPOCH - epoch) as i64 * EPOCH_SECONDS),
+                            - SignedDuration::from_hours(24 * stale_days)
+                            - SignedDuration::from_secs(
+                                (CURRENT_EPOCH - epoch) as i64 * EPOCH_SECONDS,
+                            ),
                     ),
                     activated_stake: Decimal::from(*stake),
                     ..Default::default()

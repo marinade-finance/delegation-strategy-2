@@ -1,6 +1,6 @@
 use crate::cache::DEFAULT_CACHE_EPOCHS;
 use crate::utils::response::response_error;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::Serialize;
 use store::dto::{GroupHistory, GroupHistoryEpoch};
 use warp::{
@@ -12,7 +12,9 @@ use warp::{
 pub struct ResponseGroupHistory {
     name: String,
     current_epoch: Option<u64>,
-    net_apy_updated_at: Option<DateTime<Utc>>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_opt_utc")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    net_apy_updated_at: Option<Timestamp>,
     epochs: Vec<GroupHistoryEpoch>,
 }
 
@@ -27,7 +29,7 @@ pub fn history_epochs(epochs: Option<usize>) -> Result<usize, String> {
 fn group_history_response(
     mut history: GroupHistory,
     epochs: usize,
-    net_apy_updated_at: Option<DateTime<Utc>>,
+    net_apy_updated_at: Option<Timestamp>,
 ) -> ResponseGroupHistory {
     let current_epoch = history.current_epoch;
     history
@@ -44,7 +46,7 @@ fn group_history_response(
 pub fn group_history_reply(
     history: Option<GroupHistory>,
     epochs: usize,
-    net_apy_updated_at: Option<DateTime<Utc>>,
+    net_apy_updated_at: Option<Timestamp>,
     not_found: impl FnOnce() -> String,
 ) -> WithStatus<Json> {
     match history {
@@ -59,6 +61,24 @@ pub fn group_history_reply(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn net_apy_updated_at_keeps_timestamp_text() {
+        let history = || GroupHistory {
+            name: "OVH".to_string(),
+            current_epoch: Some(100),
+            epochs: Vec::new(),
+        };
+        let response = group_history_response(
+            history(),
+            1,
+            Some(Timestamp::new(1_785_456_000, 120_000_000).unwrap()),
+        );
+        let value = serde_json::to_value(response).unwrap();
+        assert_eq!(value["net_apy_updated_at"], "2026-07-31T00:00:00.120Z");
+        let value = serde_json::to_value(group_history_response(history(), 1, None)).unwrap();
+        assert_eq!(value["net_apy_updated_at"], serde_json::Value::Null);
+    }
 
     #[test]
     fn epochs_default_to_the_whole_cached_window() {

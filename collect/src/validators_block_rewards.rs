@@ -1,9 +1,7 @@
 use crate::{common::*, solana_service::solana_client_with_timeout};
 use anyhow::Context;
 use clap::Parser;
-use google_cloud_bigquery::client::{Client as BqClient, ClientConfig as BqClientConfig};
-use google_cloud_bigquery::http::job::query::QueryRequest;
-use google_cloud_bigquery::query::row::Row;
+use google_cloud_bigquery::client::BigQuery as BqClient;
 use log::{info, warn};
 use serde::{Deserialize, Serialize};
 use serde_yaml;
@@ -77,8 +75,10 @@ pub struct ValidatorBlockRewards {
 }
 
 async fn create_bigquery_client() -> anyhow::Result<BqClient> {
-    let (config, _) = BqClientConfig::new_with_auth().await?;
-    Ok(BqClient::new(config).await?)
+    Ok(BqClient::builder()
+        .with_project_id(GOOGLE_BQ_PROJECT_ID)
+        .build()
+        .await?)
 }
 
 async fn query_validator_block_rewards(
@@ -97,35 +97,31 @@ async fn query_validator_block_rewards(
 
     info!("Executing query: {query}");
 
-    let request = QueryRequest {
-        query,
-        use_legacy_sql: false,
-        ..Default::default()
-    };
-
     let mut iter = bq_client
-        .query::<Row>(GOOGLE_BQ_PROJECT_ID, request)
+        .query(query)
+        .until_done()
         .await
-        .context("Failed to execute BigQuery query")?;
+        .context("Failed to execute BigQuery query")?
+        .read();
 
     let mut results = Vec::new();
     let mut row_count = 0;
 
-    while let Some(row) = iter.next().await? {
+    while let Some(row) = iter.next().await.transpose()? {
         row_count += 1;
 
         let identity_account = row
-            .column::<String>(1)
+            .get::<String>(1)
             .context("Failed to parse identity_account")?;
         let vote_account = row
-            .column::<String>(2)
+            .get::<String>(2)
             .context("Failed to parse vote_account")?;
-        let amount_str = row.column::<String>(3).context("Failed to parse amount")?;
+        let amount_str = row.get::<String>(3).context("Failed to parse amount")?;
         let node_pubkey = row
-            .column::<String>(4)
+            .get::<String>(4)
             .context("Failed to parse node_pubkey")?;
         let authorized_voter = row
-            .column::<String>(5)
+            .get::<String>(5)
             .context("Failed to parse authorized_voter")?;
         let amount: u64 = amount_str
             .parse()
@@ -154,7 +150,7 @@ pub fn collect_validator_block_rewards_info(
     let client =
         solana_client_with_timeout(common_params.rpc_url()?, timeout, common_params.commitment);
 
-    let created_at = chrono::Utc::now();
+    let created_at = jiff::Timestamp::now();
     let current_epoch_info = client.get_epoch_info()?;
     info!("Current epoch: {current_epoch_info:?}");
     let looking_at_epoch = rewards_params.epoch.unwrap_or(current_epoch_info.epoch - 1);
@@ -225,7 +221,7 @@ pub fn collect_validator_block_rewards_info(
                 epoch: looking_at_epoch,
                 loaded_at_epoch: current_epoch_info.epoch,
                 loaded_at_slot_index: current_epoch_info.slot_index,
-                created_at: created_at.to_string(),
+                created_at: crate::timefmt::display_utc(created_at),
                 block_rewards,
             },
         )?;

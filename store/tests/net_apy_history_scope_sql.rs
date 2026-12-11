@@ -1,15 +1,16 @@
 mod common;
 
-use chrono::{DateTime, Duration, Utc};
 use common::{migrated_client, skip_without_database};
+use jiff::{SignedDuration, Timestamp};
 use rust_decimal::Decimal;
 use store::utils::{load_last_closed_epoch, load_net_apy_history_scope};
 use tokio_postgres::Client;
 
 const LAST_EPOCH: u64 = 1000;
 
-fn epoch_start(epoch: u64) -> DateTime<Utc> {
-    "2024-01-01T00:00:00Z".parse::<DateTime<Utc>>().unwrap() + Duration::days(2 * epoch as i64)
+fn epoch_start(epoch: u64) -> Timestamp {
+    "2024-01-01T00:00:00Z".parse::<Timestamp>().unwrap()
+        + SignedDuration::from_hours(24 * 2 * epoch as i64)
 }
 
 async fn insert_validator(client: &Client, vote_account: &str, epoch: u64) {
@@ -40,7 +41,7 @@ async fn insert_epoch(client: &Client, epoch: u64) {
             &[
                 &Decimal::from(epoch),
                 &epoch_start(epoch),
-                &(epoch_start(epoch) + Duration::days(2)),
+                &(epoch_start(epoch) + SignedDuration::from_hours(24 * 2)),
             ],
         )
         .await
@@ -81,7 +82,7 @@ async fn net_apy_history_scope_covers_the_cached_window() {
         load_last_closed_epoch(&client).await.unwrap(),
         Some((
             LAST_EPOCH - 1,
-            epoch_start(LAST_EPOCH - 1) + Duration::days(2)
+            epoch_start(LAST_EPOCH - 1) + SignedDuration::from_hours(24 * 2)
         )),
         "the open epoch has no epochs row"
     );

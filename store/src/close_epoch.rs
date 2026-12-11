@@ -6,10 +6,10 @@ use crate::take_rates::refresh_expected_take_rates;
 use crate::utils::{
     lock_epoch_close, unlock_epoch_close, UpdateQueryCombiner, EPOCH_CLOSE_LOCK_TIMEOUT,
 };
-use chrono::{DateTime, Utc};
 use clap::Parser;
 use collect::solana_service::bps_to_percent;
 use collect::validators_performance::{ClusterInflation, ValidatorsPerformanceSnapshot};
+use jiff::Timestamp;
 use log::{error, info, warn};
 use rust_decimal::prelude::*;
 use serde_yaml;
@@ -95,7 +95,7 @@ async fn store_commission_outside_the_snapshot(
     vote_accounts: &[&str],
     rates: &[i32],
     bps: &[Option<i32>],
-    updated_at: &DateTime<Utc>,
+    updated_at: &Timestamp,
 ) -> anyhow::Result<u64> {
     let updated = psql_client
         .execute(
@@ -141,7 +141,7 @@ async fn store_vat_verdict_check(
     psql_client: &Client,
     epoch: &Decimal,
     bigquery_debited: &[String],
-    checked_at: &DateTime<Utc>,
+    checked_at: &Timestamp,
 ) -> anyhow::Result<Option<i32>> {
     let row = psql_client
         .query_opt(
@@ -380,7 +380,7 @@ struct ValidatorUpdateRecord {
     leader_slots: Decimal,
     blocks_produced: Decimal,
     skip_rate: Option<f64>,
-    updated_at: DateTime<Utc>,
+    updated_at: Timestamp,
 }
 
 pub async fn close_epoch(
@@ -391,7 +391,8 @@ pub async fn close_epoch(
 
     let snapshot_file = std::fs::File::open(epoch_params.snapshot_path)?;
     let snapshot: ValidatorsPerformanceSnapshot = serde_yaml::from_reader(snapshot_file)?;
-    let snapshot_created_at: DateTime<Utc> = snapshot.created_at.parse().unwrap();
+    let snapshot_created_at: Timestamp =
+        crate::utils::parse_snapshot_created_at(&snapshot.created_at).unwrap();
     let snapshot_epoch: Decimal = snapshot.epoch.into();
     let rewards = snapshot.rewards.unwrap();
 

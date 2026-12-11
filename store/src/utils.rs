@@ -12,16 +12,14 @@ use crate::incidents::{
 };
 use crate::validators_jito::get_last_jito_info;
 use crate::vote_performance::load_vote_performance;
-use chrono::{DateTime, Utc};
 use collect::common::{with_bigquery_timeout, BIGQUERY_READ_TIMEOUT};
 use collect::take_rates::query_validator_rewards;
 use collect::validators_slot_times::SOURCE_EXTERNAL;
 use collect::vat::{
     vat_admissions, vat_runway_epochs, VatCandidate, VatMinimumBalance, VatRejection,
 };
-use google_cloud_bigquery::client::{Client as BqClient, ClientConfig as BqClientConfig};
-use google_cloud_bigquery::http::job::query::QueryRequest;
-use google_cloud_bigquery::query::row::Row;
+use google_cloud_bigquery::client::BigQuery as BqClient;
+use jiff::Timestamp;
 use rust_decimal::prelude::*;
 use std::sync::Arc;
 use std::{
@@ -82,6 +80,13 @@ pub fn to_fixed(a: f64, decimals: i32) -> u64 {
 pub fn to_fixed_for_sort(a: f64) -> Option<u64> {
     let scaled = (a * 10f64.powi(4)).round();
     (scaled >= 0.0 && scaled < u64::MAX as f64).then_some(scaled as u64)
+}
+
+pub fn parse_snapshot_created_at(text: &str) -> Result<Timestamp, jiff::Error> {
+    match text.strip_suffix(" UTC") {
+        Some(civil) => jiff::tz::TimeZone::UTC.to_timestamp(civil.parse()?),
+        None => text.parse(),
+    }
 }
 
 impl<'a> InsertQueryCombiner<'a> {
@@ -560,13 +565,12 @@ pub async fn load_uptimes(
         let uptimes = records
             .entry(vote_account.clone())
             .or_insert(Default::default());
-        let epoch_start_at: Option<DateTime<Utc>> =
-            row.get::<_, Option<DateTime<Utc>>>("epoch_start");
-        let epoch_end_at: Option<DateTime<Utc>> = row.get::<_, Option<DateTime<Utc>>>("epoch_end");
+        let epoch_start_at: Option<Timestamp> = row.get::<_, Option<Timestamp>>("epoch_start");
+        let epoch_end_at: Option<Timestamp> = row.get::<_, Option<Timestamp>>("epoch_end");
         uptimes.push(UptimeRecord {
             epoch: row.get::<_, Decimal>("epoch").try_into()?,
-            epoch_end_at: epoch_end_at.unwrap_or(Utc::now()),
-            epoch_start_at: epoch_start_at.unwrap_or(Utc::now()),
+            epoch_end_at: epoch_end_at.unwrap_or(Timestamp::now()),
+            epoch_start_at: epoch_start_at.unwrap_or(Timestamp::now()),
             status: row.get("status"),
             start_at: row.get("start_at"),
             end_at: row.get("end_at"),
@@ -715,7 +719,7 @@ pub async fn load_ruggers(psql_client: &Client) -> anyhow::Result<HashMap<String
                 occurrences,
                 observed_commissions,
                 min_commissions,
-                created_at: Utc::now(),
+                created_at: Timestamp::now(),
             },
         );
     }
@@ -749,13 +753,12 @@ pub async fn load_commissions(
         let commissions = records
             .entry(vote_account.clone())
             .or_insert(Default::default());
-        let epoch_start_at: Option<DateTime<Utc>> =
-            row.get::<_, Option<DateTime<Utc>>>("epoch_start");
-        let epoch_end_at: Option<DateTime<Utc>> = row.get::<_, Option<DateTime<Utc>>>("epoch_end");
+        let epoch_start_at: Option<Timestamp> = row.get::<_, Option<Timestamp>>("epoch_start");
+        let epoch_end_at: Option<Timestamp> = row.get::<_, Option<Timestamp>>("epoch_end");
         commissions.push(CommissionRecord {
             epoch: row.get::<_, Decimal>("epoch").try_into()?,
-            epoch_end_at: epoch_end_at.unwrap_or(Utc::now()),
-            epoch_start_at: epoch_start_at.unwrap_or(Utc::now()),
+            epoch_end_at: epoch_end_at.unwrap_or(Timestamp::now()),
+            epoch_start_at: epoch_start_at.unwrap_or(Timestamp::now()),
             epoch_slot: row.get::<_, Decimal>("epoch_slot").try_into()?,
             commission: row.get::<_, i32>("commission").try_into()?,
             created_at: row.get("created_at"),
@@ -892,8 +895,10 @@ pub async fn load_last_bigquery_epoch() -> anyhow::Result<Option<u64>> {
 }
 
 async fn read_last_bigquery_epoch() -> anyhow::Result<Option<u64>> {
-    let (config, _) = BqClientConfig::new_with_auth().await?;
-    let bq_client = BqClient::new(config).await?;
+    let bq_client = BqClient::builder()
+        .with_project_id(GOOGLE_BQ_PROJECT_ID)
+        .build()
+        .await?;
     let ds = format!("{GOOGLE_BQ_PROJECT_ID}.{GOOGLE_BQ_DATASET}");
     scalar_u64(
         &bq_client,
@@ -913,8 +918,10 @@ pub async fn load_latest_unique_delegators() -> anyhow::Result<HashMap<String, u
 }
 
 async fn read_latest_unique_delegators() -> anyhow::Result<HashMap<String, u64>> {
-    let (config, _) = BqClientConfig::new_with_auth().await?;
-    let bq_client = BqClient::new(config).await?;
+    let bq_client = BqClient::builder()
+        .with_project_id(GOOGLE_BQ_PROJECT_ID)
+        .build()
+        .await?;
 
     let project_table = format!("{GOOGLE_BQ_PROJECT_ID}.{GOOGLE_BQ_DATASET}.{STAKES_TABLE}");
 
@@ -937,21 +944,13 @@ async fn read_latest_unique_delegators() -> anyhow::Result<HashMap<String, u64>>
          GROUP BY vote_account"
     );
 
-    let request = QueryRequest {
-        query,
-        use_legacy_sql: false,
-        ..Default::default()
-    };
-
-    let mut iter = bq_client
-        .query::<Row>(GOOGLE_BQ_PROJECT_ID, request)
-        .await?;
+    let mut iter = bq_client.query(query).until_done().await?.read();
 
     let mut records: HashMap<String, u64> = Default::default();
-    while let Some(row) = iter.next().await? {
-        let vote_account = row.column::<String>(0)?;
-        let unique_delegators_str = row.column::<String>(1)?;
-        records.insert(vote_account, unique_delegators_str.parse()?);
+    while let Some(row) = iter.next().await.transpose()? {
+        let vote_account = row.get::<String>(0)?;
+        let unique_delegators = row.get::<i64>(1)?;
+        records.insert(vote_account, u64::try_from(unique_delegators)?);
     }
 
     Ok(records)
@@ -961,17 +960,10 @@ async fn read_latest_unique_delegators() -> anyhow::Result<HashMap<String, u64>>
 const TAKE_RATE_WINDOW_DAYS: u64 = 30;
 
 async fn scalar_u64(bq_client: &BqClient, query: String) -> anyhow::Result<Option<u64>> {
-    let request = QueryRequest {
-        query,
-        use_legacy_sql: false,
-        ..Default::default()
-    };
-    let mut iter = bq_client
-        .query::<Row>(GOOGLE_BQ_PROJECT_ID, request)
-        .await?;
-    match iter.next().await? {
+    let mut iter = bq_client.query(query).until_done().await?.read();
+    match iter.next().await.transpose()? {
         Some(row) => Ok(row
-            .column::<Option<String>>(0)?
+            .get::<Option<String>>(0)?
             .map(|s| s.parse())
             .transpose()?),
         None => Ok(None),
@@ -1002,8 +994,10 @@ pub async fn load_take_rates() -> anyhow::Result<TakeRates> {
 }
 
 async fn read_take_rates() -> anyhow::Result<TakeRates> {
-    let (config, _) = BqClientConfig::new_with_auth().await?;
-    let bq_client = BqClient::new(config).await?;
+    let bq_client = BqClient::builder()
+        .with_project_id(GOOGLE_BQ_PROJECT_ID)
+        .build()
+        .await?;
 
     let ds = format!("{GOOGLE_BQ_PROJECT_ID}.{GOOGLE_BQ_DATASET}");
 
@@ -1211,7 +1205,7 @@ pub async fn load_validator_net_apy_history(
 
 pub async fn load_last_closed_epoch(
     psql_client: &Client,
-) -> anyhow::Result<Option<(u64, DateTime<Utc>)>> {
+) -> anyhow::Result<Option<(u64, Timestamp)>> {
     let row = psql_client
         .query_opt(
             "SELECT epoch, end_at FROM epochs ORDER BY epoch DESC LIMIT 1",
@@ -1231,7 +1225,7 @@ pub async fn load_last_closed_epoch(
 pub async fn load_net_apy_history_scope(
     psql_client: &Client,
     epochs: u64,
-) -> anyhow::Result<(Vec<String>, Option<DateTime<Utc>>)> {
+) -> anyhow::Result<(Vec<String>, Option<Timestamp>)> {
     let epochs = Decimal::from(epochs);
     let vote_accounts = psql_client
         .query(
@@ -1581,12 +1575,11 @@ pub async fn load_validators(
                 )
                 .map(Decimal::from)
             });
-            let starting_epoch_date: Option<DateTime<Utc>> =
-                row.get::<_, Option<DateTime<Utc>>>("starting_epoch_date");
-            let mut epoch_start_at: Option<DateTime<Utc>> =
-                row.get::<_, Option<DateTime<Utc>>>("epoch_start");
-            let epoch_end_at: Option<DateTime<Utc>> =
-                row.get::<_, Option<DateTime<Utc>>>("epoch_end");
+            let starting_epoch_date: Option<Timestamp> =
+                row.get::<_, Option<Timestamp>>("starting_epoch_date");
+            let mut epoch_start_at: Option<Timestamp> =
+                row.get::<_, Option<Timestamp>>("epoch_start");
+            let epoch_end_at: Option<Timestamp> = row.get::<_, Option<Timestamp>>("epoch_end");
             let first_epoch: u64 = row.get::<_, Decimal>("first_epoch").try_into().unwrap();
             let starting_epoch: u64 = row.get::<_, Decimal>("starting_epoch").try_into().unwrap();
 
@@ -1834,7 +1827,7 @@ pub async fn load_validators(
                 record.has_last_epoch_stats = true;
             }
             if epoch_start_at.is_none() {
-                epoch_start_at = Some(Utc::now());
+                epoch_start_at = Some(Timestamp::now());
             }
             record.epoch_stats.push(ValidatorEpochStats {
                 epoch,
@@ -2218,7 +2211,7 @@ pub async fn load_scores(
                         .try_into()
                         .unwrap(),
                     scoring_run_id: row.get("scoring_run_id"),
-                    created_at: row.get::<_, DateTime<Utc>>("created_at"),
+                    created_at: row.get::<_, Timestamp>("created_at"),
                 });
         }
 
@@ -2729,7 +2722,7 @@ pub fn last_reported_epoch<'a>(
 
 pub fn aggregate_validators(validators: &[ValidatorRecord]) -> Vec<ValidatorsAggregated> {
     let mut epochs: HashSet<_> = Default::default();
-    let mut epochs_start_dates: HashMap<u64, DateTime<Utc>> = Default::default();
+    let mut epochs_start_dates: HashMap<u64, Timestamp> = Default::default();
     let mut marinade_scores: HashMap<u64, Vec<f64>> = Default::default();
     let mut apys: HashMap<u64, Vec<f64>> = Default::default();
 
@@ -2738,7 +2731,7 @@ pub fn aggregate_validators(validators: &[ValidatorRecord]) -> Vec<ValidatorsAgg
             epochs.insert(epoch_stats.epoch);
             epochs_start_dates.insert(
                 epoch_stats.epoch,
-                epoch_stats.epoch_start_at.unwrap_or(Utc::now()),
+                epoch_stats.epoch_start_at.unwrap_or(Timestamp::now()),
             );
             if let Some(score) = epoch_stats.score {
                 marinade_scores
@@ -2873,6 +2866,53 @@ mod tests {
     use super::*;
 
     #[test]
+    fn snapshot_created_at_parses_every_producer_shape() {
+        let cases = [
+            ("2026-07-31 00:00:00 UTC", 1_785_456_000, 0),
+            ("2026-07-31 00:00:00.120 UTC", 1_785_456_000, 120_000_000),
+            ("2026-07-31 00:00:00.123456 UTC", 1_785_456_000, 123_456_000),
+            (
+                "2026-07-31 00:00:00.123456789 UTC",
+                1_785_456_000,
+                123_456_789,
+            ),
+            ("2026-07-31T00:00:00+00:00", 1_785_456_000, 0),
+            ("2026-07-31T00:00:00.120+00:00", 1_785_456_000, 120_000_000),
+            (
+                "2026-07-31T00:00:00.123456+00:00",
+                1_785_456_000,
+                123_456_000,
+            ),
+            (
+                "2026-07-31T00:00:00.123456789+00:00",
+                1_785_456_000,
+                123_456_789,
+            ),
+            ("2026-07-31T00:00:00Z", 1_785_456_000, 0),
+            ("0000-01-01 00:00:00 UTC", -62_167_219_200, 0),
+            (
+                "9999-12-30 22:00:00.999999999 UTC",
+                253_402_207_200,
+                999_999_999,
+            ),
+        ];
+        for (text, secs, nanos) in cases {
+            assert_eq!(
+                parse_snapshot_created_at(text).unwrap(),
+                Timestamp::new(secs, nanos).unwrap(),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn snapshot_created_at_rejects_non_timestamps() {
+        for text in ["", "garbage", "2026-07-31"] {
+            assert!(parse_snapshot_created_at(text).is_err(), "{text}");
+        }
+    }
+
+    #[test]
     fn stake_weighted_median_follows_the_stake() {
         assert_eq!(
             stake_weighted_median(&[(200.0, 90), (300.0, 10)]),
@@ -2916,6 +2956,37 @@ mod tests {
             stake_weighted_median(&[(200.0, u64::MAX), (300.0, u64::MAX)]),
             Some(200.0)
         );
+    }
+
+    #[test]
+    fn snapshot_created_at_exotic_inputs() {
+        let cases = [
+            ("2024-01-01T00:00Z", Some((1_704_067_200, 0))),
+            ("20240101T000000Z", Some((1_704_067_200, 0))),
+            ("2024-01-01T00:00:00+02", Some((1_704_060_000, 0))),
+            ("2024-01-01T00:00:00+02:00:00", Some((1_704_060_000, 0))),
+            ("2024-01-01T00:00:00+25:00", Some((1_703_977_200, 0))),
+            ("2024-01-01T00:00:00,5Z", Some((1_704_067_200, 500_000_000))),
+            ("2024-01-01T00:00:00+00:00[UTC]", Some((1_704_067_200, 0))),
+            ("2024-01-01T23:59:60Z", Some((1_704_153_599, 0))),
+            ("2024-01-01T00:00:00 UTC", Some((1_704_067_200, 0))),
+            ("2024-01-01T00:00:00.1234567891Z", None),
+            ("2024-01-01T00:00:00UTC", None),
+            ("2024-01-01T00:00:00 Z", None),
+            ("2024-01-01T00:00:00 +00:00", None),
+            ("2024-1-01T00:00:00Z", None),
+            (" 2024-01-01T00:00:00Z", None),
+            ("+2024-01-01T00:00:00Z", None),
+            ("2024-01-01  00:00:00Z", None),
+            ("2024-01-01T00:00:00\u{2212}02:00", None),
+        ];
+        for (text, expected) in cases {
+            assert_eq!(
+                parse_snapshot_created_at(text).ok(),
+                expected.map(|(secs, nanos)| Timestamp::new(secs, nanos).unwrap()),
+                "{text}"
+            );
+        }
     }
 
     #[test]

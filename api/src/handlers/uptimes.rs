@@ -1,7 +1,7 @@
 use crate::context::WrappedContext;
 use crate::metrics;
 use crate::utils::response::response_error;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use log::{error, info};
 use serde::{Deserialize, Serialize};
 use store::dto::UptimeRecord;
@@ -17,7 +17,8 @@ pub struct ResponseUptimes {
 #[derive(Deserialize, Serialize, Debug, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct QueryParams {
-    query_from_date: Option<DateTime<Utc>>,
+    #[param(value_type = Option<String>, format = DateTime)]
+    query_from_date: Option<Timestamp>,
 }
 
 #[utoipa::path(

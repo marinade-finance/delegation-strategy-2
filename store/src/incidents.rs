@@ -1,7 +1,7 @@
 use crate::dto;
-use chrono::{DateTime, Utc};
 use collect::releases::is_firedancer_dev_build;
 use collect::validator_version::ValidatorVersion;
+use jiff::Timestamp;
 use rust_decimal::prelude::*;
 use std::collections::HashMap;
 
@@ -82,8 +82,8 @@ impl IncidentType {
 #[derive(Debug, Clone)]
 pub struct DowntimeInterval {
     pub epoch: u64,
-    pub start_at: DateTime<Utc>,
-    pub end_at: DateTime<Utc>,
+    pub start_at: Timestamp,
+    pub end_at: Timestamp,
     pub downtime_seconds: u64,
 }
 
@@ -91,8 +91,8 @@ pub struct DowntimeInterval {
 #[derive(Debug, Clone)]
 pub struct EpochBlockProduction {
     pub epoch: u64,
-    pub epoch_start_at: DateTime<Utc>,
-    pub epoch_end_at: DateTime<Utc>,
+    pub epoch_start_at: Timestamp,
+    pub epoch_end_at: Timestamp,
     pub leader_slots: u64,
     /// Clamped to `leader_slots`: a node reporting more blocks than slots is upstream noise.
     pub blocks_produced: u64,
@@ -161,7 +161,7 @@ impl EpochBlockProduction {
 pub struct CommissionRaise {
     pub epoch: u64,
     pub epoch_slot: u64,
-    pub changed_at: DateTime<Utc>,
+    pub changed_at: Timestamp,
     pub commission_before: u8,
     pub commission_after: u8,
 }
@@ -171,8 +171,8 @@ pub struct CommissionRaise {
 #[derive(Debug, Clone)]
 pub struct EpochSandwiches {
     pub epoch: u64,
-    pub epoch_start_at: DateTime<Utc>,
-    pub epoch_end_at: DateTime<Utc>,
+    pub epoch_start_at: Timestamp,
+    pub epoch_end_at: Timestamp,
     pub blocks_produced: u64,
     pub blocks_with_sandwiches: u64,
     /// Percent, one decimal.
@@ -308,8 +308,8 @@ pub fn sandwich_population(
 #[derive(Debug, Clone)]
 pub struct EpochClientVersion {
     pub epoch: u64,
-    pub epoch_start_at: DateTime<Utc>,
-    pub epoch_end_at: DateTime<Utc>,
+    pub epoch_start_at: Timestamp,
+    pub epoch_end_at: Timestamp,
     pub version: String,
     pub client_lineage: String,
     /// Share of the lineage's stake on a strictly newer version, as a fraction.
@@ -712,13 +712,13 @@ mod tests {
     const EPOCH: u64 = 100;
 
     fn stats(epoch: u64, leader_slots: u64, blocks_produced: u64) -> dto::ValidatorEpochStats {
-        let epoch_start_at: DateTime<Utc> = "2026-01-01T00:00:00Z".parse().unwrap();
+        let epoch_start_at: Timestamp = "2026-01-01T00:00:00Z".parse().unwrap();
         dto::ValidatorEpochStats {
             epoch,
             leader_slots,
             blocks_produced,
             epoch_start_at: Some(epoch_start_at),
-            epoch_end_at: Some(epoch_start_at + chrono::Duration::days(2)),
+            epoch_end_at: Some(epoch_start_at + jiff::SignedDuration::from_hours(24 * 2)),
             ..Default::default()
         }
     }
@@ -894,11 +894,11 @@ mod tests {
     }
 
     fn downtime(epoch: u64, downtime_seconds: u64) -> DowntimeInterval {
-        let start_at: DateTime<Utc> = "2026-01-01T12:00:00Z".parse().unwrap();
+        let start_at: Timestamp = "2026-01-01T12:00:00Z".parse().unwrap();
         DowntimeInterval {
             epoch,
-            start_at: start_at + chrono::Duration::seconds(downtime_seconds as i64),
-            end_at: start_at + chrono::Duration::seconds(2 * downtime_seconds as i64),
+            start_at: start_at + jiff::SignedDuration::from_secs(downtime_seconds as i64),
+            end_at: start_at + jiff::SignedDuration::from_secs(2 * downtime_seconds as i64),
             downtime_seconds,
         }
     }
@@ -936,11 +936,11 @@ mod tests {
     }
 
     fn late_patch(epoch: u64, newer_stake_share: f64) -> EpochClientVersion {
-        let epoch_start_at: DateTime<Utc> = "2026-01-01T00:00:00Z".parse().unwrap();
+        let epoch_start_at: Timestamp = "2026-01-01T00:00:00Z".parse().unwrap();
         EpochClientVersion {
             epoch,
             epoch_start_at,
-            epoch_end_at: epoch_start_at + chrono::Duration::days(2),
+            epoch_end_at: epoch_start_at + jiff::SignedDuration::from_hours(24 * 2),
             version: "4.2.0".to_string(),
             client_lineage: "agave".to_string(),
             newer_stake_share,
@@ -950,12 +950,12 @@ mod tests {
 
     /// An epoch with blocks enough to be judged, against a cluster median and pooled rate of 1.5 %.
     fn sandwiched(epoch: u64, sandwich_rate_30d: f64) -> EpochSandwiches {
-        let epoch_start_at = "2026-01-01T00:00:00Z".parse::<DateTime<Utc>>().unwrap()
-            + chrono::Duration::days(2 * epoch as i64);
+        let epoch_start_at = "2026-01-01T00:00:00Z".parse::<Timestamp>().unwrap()
+            + jiff::SignedDuration::from_hours(24 * 2 * epoch as i64);
         EpochSandwiches {
             epoch,
             epoch_start_at,
-            epoch_end_at: epoch_start_at + chrono::Duration::days(2),
+            epoch_end_at: epoch_start_at + jiff::SignedDuration::from_hours(24 * 2),
             blocks_produced: 5000,
             blocks_with_sandwiches: (sandwich_rate_30d * 50.0).round() as u64,
             sandwich_rate_30d,
@@ -976,11 +976,11 @@ mod tests {
         lineage: Option<&str>,
         stake: u64,
     ) -> dto::ValidatorEpochStats {
-        let epoch_start_at: DateTime<Utc> = "2026-01-01T00:00:00Z".parse().unwrap();
+        let epoch_start_at: Timestamp = "2026-01-01T00:00:00Z".parse().unwrap();
         dto::ValidatorEpochStats {
             epoch,
             epoch_start_at: Some(epoch_start_at),
-            epoch_end_at: Some(epoch_start_at + chrono::Duration::days(2)),
+            epoch_end_at: Some(epoch_start_at + jiff::SignedDuration::from_hours(24 * 2)),
             version: version.map(str::to_string),
             client_lineage: lineage.map(str::to_string),
             activated_stake: Decimal::from(stake),

@@ -342,7 +342,7 @@ pub fn collect_validators_performance_info(
         common_params.commitment,
     );
 
-    let created_at = chrono::Utc::now();
+    let created_at = jiff::Timestamp::now();
     let current_epoch_info = client.get_epoch_info()?;
     let epoch = performance_params.epoch.unwrap_or(current_epoch_info.epoch);
     info!("Current epoch: {current_epoch_info:?}");
@@ -417,7 +417,7 @@ pub fn collect_validators_performance_info(
             epoch,
             epoch_slot: current_epoch_info.slot_index,
             transaction_count: current_epoch_info.transaction_count.unwrap(),
-            created_at: created_at.to_string(),
+            created_at: crate::timefmt::display_utc(created_at),
             slots_per_year: slot_params.slots_per_year,
             cluster_inflation,
             vat_minimum_balance: vat_minimum_balance.map(|minimum| minimum.total()),

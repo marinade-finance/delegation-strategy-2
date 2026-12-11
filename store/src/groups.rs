@@ -1052,7 +1052,7 @@ pub fn aggregate_history(
             let stored_expected = rates.and_then(|rates| rates.expected);
             let (net_apy, take_rate, expected_take_rate) = match stats.epoch_end_at {
                 Some(end_at) => (
-                    series.and_then(|series| net_apy_at(series, end_at.timestamp())),
+                    series.and_then(|series| net_apy_at(series, end_at.as_second())),
                     rates.map(|rates| rates.realized),
                     stored_expected,
                 ),
@@ -1137,7 +1137,7 @@ pub fn aggregate_history(
 mod tests {
     use super::*;
     use crate::dto::{client_name, client_vendor};
-    use chrono::{DateTime, Duration, Utc};
+    use jiff::{SignedDuration, Timestamp};
 
     /// One grouping on its own; `aggregate_all` is what the cache warms.
     fn aggregate_rows<B: EpochStatBreakdowns, T: GroupRow>(
@@ -1184,8 +1184,8 @@ mod tests {
 
     const EPOCH_SECONDS: i64 = 2 * 24 * 3600;
 
-    fn epoch_end(epoch: u64, last_epoch: u64, now: DateTime<Utc>) -> DateTime<Utc> {
-        now - Duration::seconds((last_epoch - epoch) as i64 * EPOCH_SECONDS)
+    fn epoch_end(epoch: u64, last_epoch: u64, now: Timestamp) -> Timestamp {
+        now - SignedDuration::from_secs((last_epoch - epoch) as i64 * EPOCH_SECONDS)
     }
 
     /// `(epoch, stake, client_id, dc_aso)`.
@@ -1267,7 +1267,7 @@ mod tests {
             .max()
             .unwrap_or_default();
         // One instant for every row: the delta windows land on exact epoch boundaries.
-        let now = Utc::now();
+        let now = Timestamp::now();
 
         members
             .into_iter()
@@ -1299,8 +1299,8 @@ mod tests {
                     .iter()
                     .map(|days_ago| crate::dto::IncidentRecord::Downtime {
                         epoch: CURRENT_EPOCH,
-                        start_at: Utc::now() - Duration::days(*days_ago),
-                        end_at: Utc::now() - Duration::days(*days_ago),
+                        start_at: Timestamp::now() - SignedDuration::from_hours(24 * *days_ago),
+                        end_at: Timestamp::now() - SignedDuration::from_hours(24 * *days_ago),
                         downtime_seconds: 600,
                         block_production: None,
                     })
@@ -2805,7 +2805,7 @@ mod tests {
             .find(|stats| stats.epoch == epoch)
             .and_then(|stats| stats.epoch_end_at)
             .unwrap()
-            .timestamp()
+            .as_second()
     }
 
     fn open_current_epoch(validators: &mut HashMap<String, ValidatorRecord>) {

@@ -1,8 +1,8 @@
 use crate::dto::TakeRateRecord;
 use crate::utils::{expected_take_rate, worst_known_commission, RewardMixShares};
-use chrono::{DateTime, Utc};
 use clap::Parser;
 use collect::take_rates::ValidatorRewardsSnapshot;
+use jiff::Timestamp;
 use log::info;
 use rust_decimal::prelude::*;
 use serde_yaml;
@@ -51,12 +51,13 @@ pub async fn store_take_rates(
         snapshot.version
     );
 
-    let snapshot_created_at: DateTime<Utc> = snapshot.created_at.parse()?;
+    let snapshot_created_at: Timestamp =
+        crate::utils::parse_snapshot_created_at(&snapshot.created_at)?;
 
     info!(
         "Loaded the snapshot from epoch {}. Snapshot created at {} loaded at epoch {}, slot index {}",
         snapshot.from_epoch,
-        snapshot_created_at,
+        collect::timefmt::display_utc(snapshot_created_at),
         snapshot.loaded_at_epoch,
         snapshot.loaded_at_slot_index
     );
@@ -105,7 +106,7 @@ pub async fn store_take_rates(
         let mev_rewards: Vec<&Decimal> = chunk.iter().map(|r| &r.mev_rewards).collect();
         let block_rewards: Vec<&Decimal> = chunk.iter().map(|r| &r.block_rewards).collect();
         let take_rates: Vec<f64> = chunk.iter().map(|r| r.take_rate).collect();
-        let updated_ats: Vec<&DateTime<Utc>> = vec![&snapshot_created_at; chunk.len()];
+        let updated_ats: Vec<&Timestamp> = vec![&snapshot_created_at; chunk.len()];
         let created_ats = updated_ats.clone();
 
         let query = format!(
@@ -433,8 +434,8 @@ pub async fn get_take_rate_series(
         // `--from-epoch` backfill reached past the stored epoch history.
         records.push(TakeRateRecord {
             epoch,
-            epoch_start_at: row.get::<_, Option<DateTime<Utc>>>("epoch_start"),
-            epoch_end_at: row.get::<_, Option<DateTime<Utc>>>("epoch_end"),
+            epoch_start_at: row.get::<_, Option<Timestamp>>("epoch_start"),
+            epoch_end_at: row.get::<_, Option<Timestamp>>("epoch_end"),
             realized_take_rate: row.get("realized_take_rate"),
             expected_take_rate: row.get("expected_take_rate"),
             created_at: row.get("created_at"),

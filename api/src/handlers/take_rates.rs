@@ -1,7 +1,7 @@
 use crate::context::WrappedContext;
 use crate::metrics;
 use crate::utils::response::{resolve_from_epoch, response_error};
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use log::{error, info};
 use serde::{Deserialize, Serialize};
 use store::dto::TakeRateRecord;
@@ -20,7 +20,8 @@ pub struct QueryParams {
     /// Lower-bound epoch (inclusive). Mutually exclusive with `query_from_date`.
     query_from_epoch: Option<u64>,
     /// Lower-bound date (RFC3339), resolved to the first epoch ending on/after it. Mutually exclusive with `query_from_epoch`.
-    query_from_date: Option<DateTime<Utc>>,
+    #[param(value_type = Option<String>, format = DateTime)]
+    query_from_date: Option<Timestamp>,
 }
 
 impl QueryParams {

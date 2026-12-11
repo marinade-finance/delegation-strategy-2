@@ -37,6 +37,29 @@ jobs:
       - name: 🚧 Checkout project
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: 🔑 Create token for private cargo git dependencies
+        id: cargo-git-token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ secrets.CARGO_GIT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CARGO_GIT_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: rust-common
+          permission-contents: read
+
+      - name: 🔑 Route cargo git fetches through the token
+        shell: bash
+        env:
+          TOKEN: ${{ steps.cargo-git-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::$AUTH"
+          git config --global http.https://github.com/.extraheader "AUTHORIZATION: basic $AUTH"
+          git config --global --add url.https://github.com/.insteadOf ssh://git@github.com/
+          git config --global --add url.https://github.com/.insteadOf git@github.com:
+          echo "CARGO_NET_GIT_FETCH_WITH_CLI=true" >> "$GITHUB_ENV"
+
       - name: ⚙️ Install rust compilation dependencies
         run: |
           sudo apt-get update
@@ -55,7 +78,6 @@ jobs:
             ~/.cargo/bin/
             ~/.cargo/registry/index/
             ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
             target/
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |

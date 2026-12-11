@@ -4,9 +4,7 @@ use crate::slot_params::is_known_vat_lamports;
 use crate::solana_service::{is_alpenglow_active, solana_client_with_timeout};
 use anyhow::{bail, Context};
 use clap::Parser;
-use google_cloud_bigquery::client::Client as BqClient;
-use google_cloud_bigquery::http::job::query::QueryRequest;
-use google_cloud_bigquery::query::row::Row;
+use google_cloud_bigquery::client::BigQuery as BqClient;
 use log::{error, info};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -72,21 +70,18 @@ async fn query_vat_debited(
          FROM `{GOOGLE_BQ_PROJECT_ID}.{dataset}.rewards_validators_inflation_vat` \
          WHERE epoch = {epoch}"
     );
-    let request = QueryRequest {
-        query,
-        use_legacy_sql: false,
-        ..Default::default()
-    };
     let mut iter = bq_client
-        .query::<Row>(GOOGLE_BQ_PROJECT_ID, request)
+        .query(query)
+        .until_done()
         .await
-        .context("Failed to query the VAT debits")?;
+        .context("Failed to query the VAT debits")?
+        .read();
 
     let mut debited = vec![];
     let mut seen = HashSet::new();
-    while let Some(row) = iter.next().await? {
+    while let Some(row) = iter.next().await.transpose()? {
         let vote_account = row
-            .column::<String>(0)
+            .get::<String>(0)
             .context("Failed to read vote_account")?;
         if !seen.insert(vote_account.clone()) {
             bail!("VAT debits of epoch {epoch} hold vote account {vote_account} more than once");
@@ -226,7 +221,7 @@ pub fn collect_vat_debits(
         &VatDebitsSnapshot {
             epoch,
             slot,
-            created_at: chrono::Utc::now().to_string(),
+            created_at: crate::timefmt::display_utc(jiff::Timestamp::now()),
             vote_accounts,
         },
     )?;

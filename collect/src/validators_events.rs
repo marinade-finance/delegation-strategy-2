@@ -1,9 +1,7 @@
 use crate::{common::*, solana_service::solana_client_with_timeout};
 use anyhow::Context;
 use clap::Parser;
-use google_cloud_bigquery::client::{Client as BqClient, ClientConfig as BqClientConfig};
-use google_cloud_bigquery::http::job::query::QueryRequest;
-use google_cloud_bigquery::query::row::Row;
+use google_cloud_bigquery::client::BigQuery as BqClient;
 use log::info;
 use serde::{Deserialize, Serialize};
 use serde_yaml;
@@ -66,8 +64,10 @@ pub struct ValidatorSettlement {
 }
 
 async fn create_bigquery_client() -> anyhow::Result<BqClient> {
-    let (config, _) = BqClientConfig::new_with_auth().await?;
-    Ok(BqClient::new(config).await?)
+    Ok(BqClient::builder()
+        .with_project_id(GOOGLE_BQ_PROJECT_ID)
+        .build()
+        .await?)
 }
 
 async fn query_validator_settlements(
@@ -91,36 +91,28 @@ async fn query_validator_settlements(
 
     info!("Executing query: {query}");
 
-    let request = QueryRequest {
-        query,
-        use_legacy_sql: false,
-        ..Default::default()
-    };
-
     let mut iter = bq_client
-        .query::<Row>(GOOGLE_BQ_PROJECT_ID, request)
+        .query(query)
+        .until_done()
         .await
-        .context("Failed to execute BigQuery query")?;
+        .context("Failed to execute BigQuery query")?
+        .read();
 
     let mut results = Vec::new();
     let mut row_count = 0;
 
-    while let Some(row) = iter.next().await? {
+    while let Some(row) = iter.next().await.transpose()? {
         row_count += 1;
 
-        let epoch_str = row.column::<String>(0).context("Failed to parse epoch")?;
+        let raw_epoch = row.get::<i64>(0).context("Failed to parse epoch")?;
         let vote_account = row
-            .column::<String>(1)
+            .get::<String>(1)
             .context("Failed to parse vote_account")?;
-        let reason = row.column::<String>(2).context("Failed to parse reason")?;
-        let meta = row.column::<String>(3).context("Failed to parse meta")?;
-        let amount_str = row.column::<String>(4).context("Failed to parse amount")?;
-        let epoch: Epoch = epoch_str
-            .parse()
-            .context(format!("Failed to parse epoch '{epoch_str}' as u64"))?;
-        let amount: i64 = amount_str
-            .parse()
-            .context(format!("Failed to parse amount '{amount_str}' as i64"))?;
+        let reason = row.get::<String>(2).context("Failed to parse reason")?;
+        let meta = row.get::<String>(3).context("Failed to parse meta")?;
+        let amount = row.get::<i64>(4).context("Failed to parse amount")?;
+        let epoch = Epoch::try_from(raw_epoch)
+            .context(format!("Failed to parse epoch '{raw_epoch}' as u64"))?;
 
         results.push(ValidatorSettlement {
             epoch,
@@ -145,7 +137,7 @@ pub fn collect_validator_events_info(
     let client =
         solana_client_with_timeout(common_params.rpc_url()?, timeout, common_params.commitment);
 
-    let created_at = chrono::Utc::now();
+    let created_at = jiff::Timestamp::now();
     let current_epoch_info = client.get_epoch_info()?;
     info!("Current epoch: {current_epoch_info:?}");
     let from_epoch = events_params.from_epoch.unwrap_or_else(|| {
@@ -176,7 +168,7 @@ pub fn collect_validator_events_info(
             from_epoch,
             loaded_at_epoch: current_epoch_info.epoch,
             loaded_at_slot_index: current_epoch_info.slot_index,
-            created_at: created_at.to_string(),
+            created_at: crate::timefmt::display_utc(created_at),
             events,
         },
     )?;
