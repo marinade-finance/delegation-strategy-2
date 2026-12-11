@@ -1,5 +1,6 @@
 use crate::dto::{
-    CreditsColumns, COMMISSION_EFFECTIVE_SOURCE_REWARD_ROW, COMMISSION_EFFECTIVE_SOURCE_VOTE_STATE,
+    effective_client_id, CreditsColumns, COMMISSION_EFFECTIVE_SOURCE_REWARD_ROW,
+    COMMISSION_EFFECTIVE_SOURCE_VOTE_STATE,
 };
 use crate::take_rates::refresh_expected_take_rates;
 use crate::utils::{
@@ -297,6 +298,20 @@ pub async fn update_uptimes(psql_client: &Client, epoch: u64) -> anyhow::Result<
 
 // The last hourly snapshot can catch a short mislabel; the client held longest in the epoch cannot.
 pub async fn update_clients_from_versions(psql_client: &Client, epoch: u64) -> anyhow::Result<u64> {
+    let (resolved_raws, resolved_ids): (Vec<String>, Vec<i32>) = psql_client
+        .query(
+            "SELECT DISTINCT client_id_raw FROM versions
+             WHERE epoch = $1 AND client_id IS NULL AND client_id_raw IS NOT NULL",
+            &[&Decimal::from(epoch)],
+        )
+        .await?
+        .into_iter()
+        .filter_map(|row| {
+            let raw: String = row.get("client_id_raw");
+            let id = effective_client_id(None, Some(&raw))?;
+            Some((raw, i32::from(id)))
+        })
+        .unzip();
     let updated = psql_client
         .execute(
             "
@@ -305,11 +320,14 @@ pub async fn update_clients_from_versions(psql_client: &Client, epoch: u64) -> a
             ), spans AS (
                 SELECT
                     v.vote_account,
-                    v.client_id,
+                    COALESCE(v.client_id, resolved.id) AS client_id,
                     v.client_id_raw,
                     v.version,
                     GREATEST(COALESCE(LEAD(v.created_at) OVER (PARTITION BY v.vote_account ORDER BY v.created_at, v.id), ep.end_at) - v.created_at, INTERVAL '0') AS held
-                FROM versions v, ep
+                FROM versions v
+                CROSS JOIN ep
+                LEFT JOIN unnest($2::text[], $3::int[]) AS resolved(raw, id)
+                    ON v.client_id IS NULL AND resolved.raw = v.client_id_raw
                 WHERE v.epoch = $1
             ), totals AS (
                 SELECT
@@ -346,7 +364,7 @@ pub async fn update_clients_from_versions(psql_client: &Client, epoch: u64) -> a
                 OR validators.client_id_raw IS DISTINCT FROM ranked.client_id_raw
                 OR validators.version IS DISTINCT FROM COALESCE(ranked.version, validators.version))
             ",
-            &[&Decimal::from(epoch)],
+            &[&Decimal::from(epoch), &resolved_raws, &resolved_ids],
         )
         .await?;
     Ok(updated)

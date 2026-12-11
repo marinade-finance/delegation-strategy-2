@@ -33,6 +33,11 @@ const B: Held = Held {
     raw: "JitoLabs",
     version: "4.3.0",
 };
+const MITHRIL: Held = Held {
+    id: 15,
+    raw: "Mithril",
+    version: "0.0.0",
+};
 
 fn t0() -> DateTime<Utc> {
     Utc.with_ymd_and_hms(2026, 10, 20, 0, 0, 0).unwrap()
@@ -497,6 +502,117 @@ async fn close_epoch_stores_the_client_held_longest() {
         stored(&client, "voteClosed", EPOCH).await,
         holding(A, Some("versions")),
         "the last hour on B must not label an epoch A ran for nine hours"
+    );
+
+    drop_schema(&client, schema).await;
+}
+
+async fn unset_client_id(client: &Client, raw: &str) {
+    client
+        .execute(
+            "UPDATE versions SET client_id = NULL WHERE client_id_raw = $1",
+            &[&raw],
+        )
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_client_registered_mid_epoch_counts_as_one_client() {
+    let schema = "ds_test_close_epoch_client_10";
+    if skip_without_database(schema) {
+        return;
+    }
+    let mut client = migrated_client(schema).await.unwrap();
+    let unregistered = Held {
+        raw: "Unknown(15)",
+        ..MITHRIL
+    };
+
+    seed(&mut client, EPOCH, &["voteRegistered"]).await;
+    set_stored(&client, "voteRegistered", EPOCH, &holding(B, None)).await;
+    close(&client, EPOCH, t0(), at(10)).await;
+    version_row(&client, "voteRegistered", EPOCH, at(0), Some(B)).await;
+    version_row(&client, "voteRegistered", EPOCH, at(4), Some(unregistered)).await;
+    version_row(&client, "voteRegistered", EPOCH, at(7), Some(MITHRIL)).await;
+    unset_client_id(&client, "Unknown(15)").await;
+
+    assert_eq!(
+        update_clients_from_versions(&client, EPOCH).await.unwrap(),
+        1
+    );
+    assert_eq!(
+        stored(&client, "voteRegistered", EPOCH).await,
+        holding(MITHRIL, Some("versions")),
+        "client 15 ran 3h before registration + 3h after against JitoLabs' 4h"
+    );
+
+    drop_schema(&client, schema).await;
+}
+
+#[tokio::test]
+async fn a_row_stored_before_registration_closes_with_the_registered_id() {
+    let schema = "ds_test_close_epoch_client_11";
+    if skip_without_database(schema) {
+        return;
+    }
+    let mut client = migrated_client(schema).await.unwrap();
+    let unregistered = Held {
+        raw: "Unknown(15)",
+        ..MITHRIL
+    };
+    let never_registered = Held {
+        id: 99,
+        raw: "Unknown(99)",
+        version: "0.0.0",
+    };
+
+    seed(&mut client, EPOCH, &["voteLegacyWins", "voteUnregistered"]).await;
+    set_stored(&client, "voteLegacyWins", EPOCH, &holding(MITHRIL, None)).await;
+    set_stored(&client, "voteUnregistered", EPOCH, &holding(B, None)).await;
+    close(&client, EPOCH, t0(), at(10)).await;
+    version_row(&client, "voteLegacyWins", EPOCH, at(0), Some(B)).await;
+    version_row(&client, "voteLegacyWins", EPOCH, at(4), Some(unregistered)).await;
+    version_row(&client, "voteLegacyWins", EPOCH, at(8), Some(MITHRIL)).await;
+    version_row(&client, "voteUnregistered", EPOCH, at(0), Some(B)).await;
+    version_row(
+        &client,
+        "voteUnregistered",
+        EPOCH,
+        at(4),
+        Some(never_registered),
+    )
+    .await;
+    unset_client_id(&client, "Unknown(15)").await;
+    unset_client_id(&client, "Unknown(99)").await;
+
+    assert_eq!(
+        update_clients_from_versions(&client, EPOCH).await.unwrap(),
+        2
+    );
+    assert_eq!(
+        update_clients_from_versions(&client, EPOCH).await.unwrap(),
+        0
+    );
+    assert_eq!(
+        stored(&client, "voteLegacyWins", EPOCH).await,
+        (
+            Some(15),
+            Some("Unknown(15)".to_string()),
+            Some("0.0.0".to_string()),
+            Some("versions".to_string())
+        ),
+        "the pre-registration row held longest and must close with the registered id"
+    );
+    assert_eq!(
+        stored(&client, "voteUnregistered", EPOCH).await,
+        (
+            None,
+            Some("Unknown(99)".to_string()),
+            Some("0.0.0".to_string()),
+            Some("versions".to_string())
+        ),
+        "a raw the registry does not resolve keeps the raw-text grouping"
     );
 
     drop_schema(&client, schema).await;
