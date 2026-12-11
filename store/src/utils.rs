@@ -949,8 +949,8 @@ async fn read_latest_unique_delegators() -> anyhow::Result<HashMap<String, u64>>
     let mut records: HashMap<String, u64> = Default::default();
     while let Some(row) = iter.next().await.transpose()? {
         let vote_account = row.get::<String>(0)?;
-        let unique_delegators_str = row.get::<String>(1)?;
-        records.insert(vote_account, unique_delegators_str.parse()?);
+        let unique_delegators = row.get::<i64>(1)?;
+        records.insert(vote_account, u64::try_from(unique_delegators)?);
     }
 
     Ok(records)

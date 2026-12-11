@@ -170,7 +170,9 @@ pub async fn query_validator_rewards(
         let vote_account = row
             .get::<String>(0)
             .context("Failed to parse vote_account")?;
-        // BigQuery hands back every scalar as text.
+        let raw_epoch = row.get::<i64>(1).context("Failed to read epoch")?;
+        let epoch = u64::try_from(raw_epoch)
+            .context(format!("Failed to parse epoch '{raw_epoch}' as u64"))?;
         let u64_column = |index: usize, name: &str| -> anyhow::Result<u64> {
             let raw = row
                 .get::<String>(index)
@@ -180,7 +182,7 @@ pub async fn query_validator_rewards(
         };
 
         results.push(ValidatorEpochRewards {
-            epoch: u64_column(1, "epoch")?,
+            epoch,
             vote_account,
             validator_rewards: u64_column(2, "validator_rewards")?,
             total_rewards: u64_column(3, "total_rewards")?,

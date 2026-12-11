@@ -104,19 +104,15 @@ async fn query_validator_settlements(
     while let Some(row) = iter.next().await.transpose()? {
         row_count += 1;
 
-        let epoch_str = row.get::<String>(0).context("Failed to parse epoch")?;
+        let raw_epoch = row.get::<i64>(0).context("Failed to parse epoch")?;
         let vote_account = row
             .get::<String>(1)
             .context("Failed to parse vote_account")?;
         let reason = row.get::<String>(2).context("Failed to parse reason")?;
         let meta = row.get::<String>(3).context("Failed to parse meta")?;
-        let amount_str = row.get::<String>(4).context("Failed to parse amount")?;
-        let epoch: Epoch = epoch_str
-            .parse()
-            .context(format!("Failed to parse epoch '{epoch_str}' as u64"))?;
-        let amount: i64 = amount_str
-            .parse()
-            .context(format!("Failed to parse amount '{amount_str}' as i64"))?;
+        let amount = row.get::<i64>(4).context("Failed to parse amount")?;
+        let epoch = Epoch::try_from(raw_epoch)
+            .context(format!("Failed to parse epoch '{raw_epoch}' as u64"))?;
 
         results.push(ValidatorSettlement {
             epoch,
