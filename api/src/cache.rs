@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use store::dto::{
     ClientLevel, ClientRelease, ClusterStats, CommissionRecord, GroupHistory, ScoringRunRecord,
-    UptimeRecord, ValidatorGroupTree, ValidatorProviderGroups, ValidatorRecord,
+    SlotTimeStats, UptimeRecord, ValidatorGroupTree, ValidatorProviderGroups, ValidatorRecord,
     ValidatorScoreRecord, VersionRecord,
 };
 use store::groups::{group_history, net_apy_at, ClientReleases, ValidatorGroupings};
@@ -283,8 +283,32 @@ impl Cache {
                     .take(epochs)
                     .cloned()
                     .collect(),
+                slot_time_stats: slot_time_window(
+                    &cluster_stats.slot_time_stats,
+                    cluster_stats
+                        .dc_concentration_stats
+                        .first()
+                        .map(|stats| stats.epoch),
+                    epochs,
+                ),
             })
     }
+}
+
+// Keeps the epochs inside the other series' window; take(epochs) would widen it over gaps.
+fn slot_time_window(
+    stats: &[SlotTimeStats],
+    last_epoch: Option<u64>,
+    epochs: usize,
+) -> Vec<SlotTimeStats> {
+    let Some(last_epoch) = last_epoch else {
+        return Vec::new();
+    };
+    stats
+        .iter()
+        .filter(|stats| stats.epoch <= last_epoch && last_epoch - stats.epoch < epochs as u64)
+        .cloned()
+        .collect()
 }
 
 /// Bounded so a permanently broken bonds API surfaces as an outage instead of flags frozen forever.
@@ -982,6 +1006,32 @@ mod tests {
             consecutive_fallbacks,
             last_success: None,
         }
+    }
+
+    #[test]
+    fn slot_time_stats_follow_the_epoch_window_of_the_other_series() {
+        let stats: Vec<_> = [1108, 1107, 1105]
+            .map(|epoch| SlotTimeStats {
+                epoch,
+                slot_duration_median_ms: 200.0,
+            })
+            .to_vec();
+        let window = |last_epoch, epochs| -> Vec<u64> {
+            slot_time_window(&stats, last_epoch, epochs)
+                .iter()
+                .map(|stats| stats.epoch)
+                .collect()
+        };
+
+        assert_eq!(window(Some(1109), 0), Vec::<u64>::new());
+        assert_eq!(window(Some(1109), 1), Vec::<u64>::new());
+        assert_eq!(window(Some(1109), 2), vec![1108]);
+        assert_eq!(window(Some(1109), 3), vec![1108, 1107]);
+        assert_eq!(window(Some(1109), 5), vec![1108, 1107, 1105]);
+        assert_eq!(window(Some(1109), usize::MAX), vec![1108, 1107, 1105]);
+        assert_eq!(window(Some(1107), 1), vec![1107]);
+        assert_eq!(window(Some(1107), 3), vec![1107, 1105]);
+        assert_eq!(window(None, 5), Vec::<u64>::new());
     }
 
     #[test]

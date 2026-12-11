@@ -1,11 +1,12 @@
 mod common;
 
 use chrono::{DateTime, Utc};
-use common::{migrated_client, skip_without_database};
+use common::{insert_slot_time, migrated_client, skip_without_database};
 use rust_decimal::Decimal;
+use store::dto::SlotTimeStats;
 use store::utils::{
     load_client_diversity_stats, load_client_lineage_stats, load_dc_concentration_stats,
-    load_validators_aggregated_flat,
+    load_slot_time_stats, load_validators_aggregated_flat,
 };
 use tokio_postgres::Client;
 
@@ -799,6 +800,177 @@ async fn validators_flat_reads_an_unknown_skip_rate_as_unknown() {
         close(unknown.avg_grace_skip_rate, graced_expected),
         "{} != {graced_expected}",
         unknown.avg_grace_skip_rate
+    );
+
+    client
+        .batch_execute(&format!("DROP SCHEMA {schema} CASCADE"))
+        .await
+        .unwrap();
+}
+
+fn slot_time_stats(stats: &[(u64, f64)]) -> Vec<SlotTimeStats> {
+    stats
+        .iter()
+        .map(|&(epoch, slot_duration_median_ms)| SlotTimeStats {
+            epoch,
+            slot_duration_median_ms,
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn slot_time_stats_are_the_stake_weighted_median_of_each_epoch() {
+    let schema = "ds_test_slot_time_stats_median";
+    if skip_without_database(schema) {
+        return;
+    }
+    let client = migrated_client(schema).await.unwrap();
+
+    insert_validator(&client, "voteA", 999, 10, 10, None).await;
+    insert_validator(&client, "voteB", 999, 90, 10, None).await;
+    insert_validator(&client, "voteA", LAST_EPOCH, 90, 10, None).await;
+    insert_validator(&client, "voteB", LAST_EPOCH, 10, 10, None).await;
+    insert_slot_time(&client, 999, "voteA", "external", 200.0).await;
+    insert_slot_time(&client, 999, "voteB", "external", 300.0).await;
+    insert_slot_time(&client, LAST_EPOCH, "voteA", "external", 200.0).await;
+    insert_slot_time(&client, LAST_EPOCH, "voteB", "external", 300.0).await;
+
+    assert_eq!(
+        load_slot_time_stats(&client, EPOCHS).await.unwrap(),
+        slot_time_stats(&[(LAST_EPOCH, 200.0), (999, 300.0)])
+    );
+
+    client
+        .batch_execute(&format!("DROP SCHEMA {schema} CASCADE"))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn slot_time_stats_have_no_entry_for_an_epoch_without_slot_times() {
+    let schema = "ds_test_slot_time_stats_gap";
+    if skip_without_database(schema) {
+        return;
+    }
+    let client = migrated_client(schema).await.unwrap();
+
+    for epoch in [998, 999, LAST_EPOCH] {
+        insert_validator(&client, "voteA", epoch, 100, 10, None).await;
+    }
+    insert_slot_time(&client, 998, "voteA", "external", 210.0).await;
+    insert_slot_time(&client, LAST_EPOCH, "voteA", "external", 230.0).await;
+
+    assert_eq!(
+        load_slot_time_stats(&client, EPOCHS).await.unwrap(),
+        slot_time_stats(&[(LAST_EPOCH, 230.0), (998, 210.0)])
+    );
+
+    client
+        .batch_execute(&format!("DROP SCHEMA {schema} CASCADE"))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn slot_time_stats_leave_out_epochs_outside_the_window() {
+    let schema = "ds_test_slot_time_stats_window";
+    if skip_without_database(schema) {
+        return;
+    }
+    let client = migrated_client(schema).await.unwrap();
+
+    for (epoch, median_ms) in [
+        (LAST_EPOCH - EPOCHS, 190.0),
+        (999, 220.0),
+        (LAST_EPOCH, 230.0),
+    ] {
+        insert_validator(&client, "voteA", epoch, 100, 10, None).await;
+        insert_slot_time(&client, epoch, "voteA", "external", median_ms).await;
+    }
+
+    assert_eq!(
+        load_slot_time_stats(&client, EPOCHS).await.unwrap(),
+        slot_time_stats(&[(LAST_EPOCH, 230.0), (999, 220.0)])
+    );
+    assert_eq!(
+        load_slot_time_stats(&client, 1).await.unwrap(),
+        slot_time_stats(&[(LAST_EPOCH, 230.0)])
+    );
+
+    client
+        .batch_execute(&format!("DROP SCHEMA {schema} CASCADE"))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn slot_time_stats_count_only_the_external_source() {
+    let schema = "ds_test_slot_time_stats_source";
+    if skip_without_database(schema) {
+        return;
+    }
+    let client = migrated_client(schema).await.unwrap();
+
+    for epoch in [999, LAST_EPOCH] {
+        insert_validator(&client, "voteA", epoch, 50, 10, None).await;
+        insert_validator(&client, "voteB", epoch, 50, 10, None).await;
+    }
+    insert_slot_time(&client, LAST_EPOCH, "voteA", "external", 200.0).await;
+    insert_slot_time(&client, LAST_EPOCH, "voteB", "inhouse", 100.0).await;
+    insert_slot_time(&client, 999, "voteA", "inhouse", 100.0).await;
+
+    assert_eq!(
+        load_slot_time_stats(&client, EPOCHS).await.unwrap(),
+        slot_time_stats(&[(LAST_EPOCH, 200.0)])
+    );
+
+    client
+        .batch_execute(&format!("DROP SCHEMA {schema} CASCADE"))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn slot_time_stats_give_no_weight_to_rows_without_stake() {
+    let schema = "ds_test_slot_time_stats_stake";
+    if skip_without_database(schema) {
+        return;
+    }
+    let client = migrated_client(schema).await.unwrap();
+
+    insert_validator(&client, "voteA", LAST_EPOCH, 10, 10, None).await;
+    insert_validator(&client, "voteB", LAST_EPOCH, 90, 10, None).await;
+    insert_validator(&client, "voteC", LAST_EPOCH, 0, 10, None).await;
+    insert_validator(&client, "voteC", 999, 0, 10, None).await;
+    insert_slot_time(&client, LAST_EPOCH, "voteA", "external", 200.0).await;
+    insert_slot_time(&client, LAST_EPOCH, "voteB", "external", 300.0).await;
+    insert_slot_time(&client, LAST_EPOCH, "voteC", "external", 100.0).await;
+    insert_slot_time(&client, LAST_EPOCH, "voteD", "external", 100.0).await;
+    insert_slot_time(&client, 999, "voteC", "external", 100.0).await;
+    insert_slot_time(&client, 999, "voteD", "external", 100.0).await;
+
+    assert_eq!(
+        load_slot_time_stats(&client, EPOCHS).await.unwrap(),
+        slot_time_stats(&[(LAST_EPOCH, 300.0)])
+    );
+
+    client
+        .batch_execute(&format!("DROP SCHEMA {schema} CASCADE"))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn slot_time_stats_are_empty_without_validators() {
+    let schema = "ds_test_slot_time_stats_empty";
+    if skip_without_database(schema) {
+        return;
+    }
+    let client = migrated_client(schema).await.unwrap();
+
+    assert_eq!(
+        load_slot_time_stats(&client, EPOCHS).await.unwrap(),
+        Vec::new()
     );
 
     client

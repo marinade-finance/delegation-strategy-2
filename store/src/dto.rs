@@ -391,6 +391,8 @@ pub struct ValidatorEpochStats {
     pub leader_slots: u64,
     pub blocks_produced: u64,
     pub skip_rate: Option<f64>,
+    /// Median slot duration of the validator in the epoch, in ms, from Trillium. Null when Trillium has no row for it.
+    pub slot_duration_median_ms: Option<f64>,
     pub uptime_pct: Option<f64>,
     pub uptime: Option<u64>,
     pub downtime: Option<u64>,
@@ -854,6 +856,13 @@ pub struct BlockProductionStats {
     pub avg_skip_rate: f64,
 }
 
+#[derive(Deserialize, Serialize, Debug, Clone, PartialEq, utoipa::ToSchema)]
+pub struct SlotTimeStats {
+    pub epoch: u64,
+    /// Stake-weighted network median of the validators' median slot durations in the epoch, in ms, from Trillium.
+    pub slot_duration_median_ms: f64,
+}
+
 #[derive(Deserialize, Serialize, Debug, Clone, utoipa::ToSchema)]
 pub struct ClientDiversityStats {
     pub epoch: u64,
@@ -1177,6 +1186,8 @@ pub struct ClusterStats {
     pub client_diversity_stats: Vec<ClientDiversityStats>,
     pub client_lineage_stats: Vec<ClientLineageStats>,
     pub feature_set_stats: Vec<FeatureSetStats>,
+    /// Stake-weighted network median slot duration per epoch, from Trillium. An epoch without slot-time data has no entry.
+    pub slot_time_stats: Vec<SlotTimeStats>,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, utoipa::ToSchema)]

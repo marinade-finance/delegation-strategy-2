@@ -53,6 +53,7 @@ use utoipa::OpenApi;
         schemas(store::dto::TakeRateRecord),
         schemas(store::dto::DCConcentrationStats),
         schemas(store::dto::FeatureSetStats),
+        schemas(store::dto::SlotTimeStats),
         schemas(store::dto::GlobalUnstakeHintRecord),
         schemas(store::dto::UnstakeHintRecord),
         schemas(store::dto::UnstakeHint),
@@ -280,6 +281,9 @@ mod tests {
             ("ValidatorEpochStats", "vat_rejection_reason"),
             ("ValidatorEpochStats", "vat_runway_epochs"),
             ("ValidatorRecord", "vat_rejection_reason"),
+            ("ClusterStats", "slot_time_stats"),
+            ("SlotTimeStats", "slot_duration_median_ms"),
+            ("ValidatorEpochStats", "slot_duration_median_ms"),
         ] {
             let description = spec["components"]["schemas"][schema]["properties"][field]
                 ["description"]

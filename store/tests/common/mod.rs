@@ -77,6 +77,24 @@ pub async fn current_epoch(client: &Client, epoch: u64) {
         .unwrap();
 }
 
+pub async fn insert_slot_time(
+    client: &Client,
+    epoch: u64,
+    vote_account: &str,
+    source: &str,
+    median_ms: f64,
+) {
+    client
+        .execute(
+            "INSERT INTO validators_slot_times (
+                epoch, vote_account, source, slot_duration_median_ms, ibrl_score, created_at, updated_at
+            ) VALUES ($1, $2, $3, $4, NULL, NOW(), NOW())",
+            &[&Decimal::from(epoch), &vote_account, &source, &median_ms],
+        )
+        .await
+        .unwrap();
+}
+
 /// A blacklist row; an `auction` row comes from auction 1085, run `1085.40290`.
 pub async fn insert_blacklist_row(
     client: &Client,
