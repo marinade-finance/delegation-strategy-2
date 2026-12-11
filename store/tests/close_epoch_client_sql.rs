@@ -507,11 +507,11 @@ async fn close_epoch_stores_the_client_held_longest() {
     drop_schema(&client, schema).await;
 }
 
-async fn unset_client_id(client: &Client, raw: &str) {
+async fn unset_client_id(client: &Client, vote_account: &str, raw: &str) {
     client
         .execute(
-            "UPDATE versions SET client_id = NULL WHERE client_id_raw = $1",
-            &[&raw],
+            "UPDATE versions SET client_id = NULL WHERE vote_account = $1 AND client_id_raw = $2",
+            &[&vote_account, &raw],
         )
         .await
         .unwrap();
@@ -535,7 +535,7 @@ async fn a_client_registered_mid_epoch_counts_as_one_client() {
     version_row(&client, "voteRegistered", EPOCH, at(0), Some(B)).await;
     version_row(&client, "voteRegistered", EPOCH, at(4), Some(unregistered)).await;
     version_row(&client, "voteRegistered", EPOCH, at(7), Some(MITHRIL)).await;
-    unset_client_id(&client, "Unknown(15)").await;
+    unset_client_id(&client, "voteRegistered", "Unknown(15)").await;
 
     assert_eq!(
         update_clients_from_versions(&client, EPOCH).await.unwrap(),
@@ -567,9 +567,15 @@ async fn a_row_stored_before_registration_closes_with_the_registered_id() {
         version: "0.0.0",
     };
 
-    seed(&mut client, EPOCH, &["voteLegacyWins", "voteUnregistered"]).await;
+    seed(
+        &mut client,
+        EPOCH,
+        &["voteLegacyWins", "voteUnregistered", "voteLegacyName"],
+    )
+    .await;
     set_stored(&client, "voteLegacyWins", EPOCH, &holding(MITHRIL, None)).await;
     set_stored(&client, "voteUnregistered", EPOCH, &holding(B, None)).await;
+    set_stored(&client, "voteLegacyName", EPOCH, &holding(B, None)).await;
     close(&client, EPOCH, t0(), at(10)).await;
     version_row(&client, "voteLegacyWins", EPOCH, at(0), Some(B)).await;
     version_row(&client, "voteLegacyWins", EPOCH, at(4), Some(unregistered)).await;
@@ -583,12 +589,16 @@ async fn a_row_stored_before_registration_closes_with_the_registered_id() {
         Some(never_registered),
     )
     .await;
-    unset_client_id(&client, "Unknown(15)").await;
-    unset_client_id(&client, "Unknown(99)").await;
+    version_row(&client, "voteLegacyName", EPOCH, at(0), Some(B)).await;
+    version_row(&client, "voteLegacyName", EPOCH, at(4), Some(MITHRIL)).await;
+    version_row(&client, "voteLegacyName", EPOCH, at(7), Some(unregistered)).await;
+    unset_client_id(&client, "voteLegacyWins", "Unknown(15)").await;
+    unset_client_id(&client, "voteUnregistered", "Unknown(99)").await;
+    unset_client_id(&client, "voteLegacyName", "Mithril").await;
 
     assert_eq!(
         update_clients_from_versions(&client, EPOCH).await.unwrap(),
-        2
+        3
     );
     assert_eq!(
         update_clients_from_versions(&client, EPOCH).await.unwrap(),
@@ -613,6 +623,16 @@ async fn a_row_stored_before_registration_closes_with_the_registered_id() {
             Some("versions".to_string())
         ),
         "a raw the registry does not resolve keeps the raw-text grouping"
+    );
+    assert_eq!(
+        stored(&client, "voteLegacyName", EPOCH).await,
+        (
+            Some(15),
+            Some("Mithril".to_string()),
+            Some("0.0.0".to_string()),
+            Some("versions".to_string())
+        ),
+        "a pre-registration row spelled by name joins the numbered rows of its client"
     );
 
     drop_schema(&client, schema).await;
