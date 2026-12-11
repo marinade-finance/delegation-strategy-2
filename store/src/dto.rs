@@ -362,7 +362,7 @@ pub struct ValidatorEpochStats {
     pub client_label: String,
     /// Who ships the binary, derived from `client_id`, collapsing a vendor's per-lineage ids (`HarmonicAgave` + `HarmonicFiredancer` -> `harmonic`).
     pub client_vendor: Option<String>,
-    /// Which upstream codebase `client_id` is built from: `agave`, `firedancer`, `frankendancer` or `sig`.
+    /// Which upstream codebase `client_id` is built from: `agave`, `firedancer`, `frankendancer`, `mithril` or `sig`.
     pub client_lineage: Option<String>,
     /// Literal `getClusterNodes.clientId`, rendered by the answering RPC's own table so the same node may report `Rakurai` or `Unknown(8)`; use `client_id` instead.
     pub client_id_raw: Option<String>,
@@ -483,7 +483,7 @@ pub struct ValidatorRecord {
     pub client_label: String,
     /// Who ships the binary, derived from `client_id`, collapsing a vendor's per-lineage ids (`HarmonicAgave` + `HarmonicFiredancer` -> `harmonic`).
     pub client_vendor: Option<String>,
-    /// Which upstream codebase `client_id` is built from: `agave`, `firedancer`, `frankendancer` or `sig`.
+    /// Which upstream codebase `client_id` is built from: `agave`, `firedancer`, `frankendancer`, `mithril` or `sig`.
     pub client_lineage: Option<String>,
     /// Literal `getClusterNodes.clientId`, rendered by the answering RPC's own table so the same node may report `Rakurai` or `Unknown(8)`; use `client_id` instead.
     pub client_id_raw: Option<String>,
@@ -619,7 +619,7 @@ pub enum IncidentRecord {
         epoch_start_at: DateTime<Utc>,
         epoch_end_at: DateTime<Utc>,
         version: String,
-        /// `agave`, `frankendancer`, `firedancer` or `sig`.
+        /// `agave`, `frankendancer`, `firedancer`, `mithril` or `sig`.
         client_lineage: String,
         /// Share of the lineage's stake on a strictly newer version, as a fraction.
         newer_stake_share: f64,
@@ -723,7 +723,7 @@ pub struct VersionRecord {
     pub client_label: String,
     /// Who ships the binary, derived from `client_id`, collapsing a vendor's per-lineage ids (`HarmonicAgave` + `HarmonicFiredancer` -> `harmonic`).
     pub client_vendor: Option<String>,
-    /// Which upstream codebase `client_id` is built from: `agave`, `firedancer`, `frankendancer` or `sig`.
+    /// Which upstream codebase `client_id` is built from: `agave`, `firedancer`, `frankendancer`, `mithril` or `sig`.
     pub client_lineage: Option<String>,
     /// Literal `getClusterNodes.clientId`, rendered by the answering RPC's own table so the same node may report `Rakurai` or `Unknown(8)`; use `client_id` instead.
     pub client_id_raw: Option<String>,
