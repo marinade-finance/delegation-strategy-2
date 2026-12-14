@@ -260,7 +260,7 @@ pub fn page_tree(tree: ValidatorGroupTree, config: &GetGroupsConfig) -> TreePage
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
+    use jiff::Timestamp;
     use store::dto::{GroupIncidentRecord, GroupIncidents, IncidentRecord};
     use store::groups::UNKNOWN_GROUP;
 
@@ -269,8 +269,8 @@ mod tests {
             validator: "vote".to_string(),
             incident: IncidentRecord::Downtime {
                 epoch: 100,
-                start_at: Utc::now(),
-                end_at: Utc::now(),
+                start_at: Timestamp::now(),
+                end_at: Timestamp::now(),
                 downtime_seconds: 600,
                 block_production: None,
             },

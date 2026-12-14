@@ -4,9 +4,8 @@ use crate::solana_service::solana_client_with_timeout;
 use crate::solana_service::*;
 use crate::validators_performance::{validators_performance, ValidatorPerformance};
 use crate::whois_service::*;
-use chrono::DateTime;
-use chrono::Utc;
 use clap::Parser;
+use jiff::Timestamp;
 use log::{info, warn};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -85,7 +84,8 @@ pub struct ValidatorBond {
     pub authority: String,
     pub cpmpe: Decimal,
     pub max_stake_wanted: Decimal,
-    pub updated_at: DateTime<Utc>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+    pub updated_at: Timestamp,
     pub epoch: u64,
     pub funded_amount: Decimal,
     pub effective_amount: Decimal,
@@ -210,7 +210,7 @@ pub fn collect_validators_info(
         common_params.commitment,
     );
 
-    let created_at = chrono::Utc::now();
+    let created_at = Timestamp::now();
     let current_epoch_info = client.get_epoch_info()?;
     info!("Current epoch: {current_epoch_info:?}");
 
@@ -430,10 +430,47 @@ pub fn collect_validators_info(
         std::io::stdout(),
         &Snapshot {
             epoch,
-            created_at: created_at.to_string(),
+            created_at: crate::timefmt::display_utc(created_at),
             validators,
         },
     )?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn bond_json(updated_at: &str) -> String {
+        format!(
+            r#"{{"pubkey":"p","vote_account":"v","authority":"a","cpmpe":0.0,"max_stake_wanted":0.0,"epoch":1092,"funded_amount":0.0,"effective_amount":0.0,"remaining_witdraw_request_amount":0.0,"remainining_settlement_claim_amount":0.0,"updated_at":"{updated_at}","bond_type":"bidding"}}"#
+        )
+    }
+
+    #[test]
+    fn validator_bond_json_keeps_timestamp_text() {
+        let mut bond: ValidatorBond =
+            serde_json::from_str(&bond_json("2026-01-02T03:04:05Z")).unwrap();
+        bond.updated_at = Timestamp::new(1_785_456_000, 120_000_000).unwrap();
+        let value = serde_json::to_value(&bond).unwrap();
+        assert_eq!(value["updated_at"], "2026-07-31T00:00:00.120Z");
+    }
+
+    #[test]
+    fn bond_updated_at_decodes() {
+        let cases = [
+            ("2026-11-20T15:30:27.458452Z", 1_795_188_627, 458_452_000),
+            ("2026-01-02T03:04:05Z", 1_767_323_045, 0),
+            ("2026-01-02T03:04:05.123456Z", 1_767_323_045, 123_456_000),
+        ];
+        for (text, secs, nanos) in cases {
+            let bond: ValidatorBond = serde_json::from_str(&bond_json(text)).unwrap();
+            assert_eq!(
+                bond.updated_at,
+                Timestamp::new(secs, nanos).unwrap(),
+                "{text}"
+            );
+        }
+    }
 }

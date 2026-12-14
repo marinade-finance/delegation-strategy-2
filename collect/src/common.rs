@@ -74,7 +74,7 @@ fn epoch_clock(rpc_client: &RpcClient, epoch_info: &EpochInfo) -> anyhow::Result
         .get_blocks_with_limit(anchor, 1)?
         .first()
         .context("No block produced yet since the epoch start")?;
-    let elapsed = chrono::Utc::now().timestamp() - rpc_client.get_block_time(anchor_block)?;
+    let elapsed = jiff::Timestamp::now().as_second() - rpc_client.get_block_time(anchor_block)?;
     let elapsed_seconds =
         u64::try_from(elapsed).context("Anchor block is timestamped in the future")?;
     let measured_slots = epoch_info.absolute_slot.saturating_sub(anchor_block);

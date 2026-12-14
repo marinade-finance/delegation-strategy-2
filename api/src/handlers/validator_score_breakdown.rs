@@ -1,7 +1,7 @@
 use crate::cache::CachedSingleRunScores;
 use crate::metrics;
 use crate::{context::WrappedContext, utils::response::response_error};
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use store::dto::{ScoringRunRecord, ValidatorScoreRecord};
@@ -44,7 +44,9 @@ pub struct ScoreBreakdown {
     pub target_stake_mnde: u64,
     pub target_stake_msol: u64,
     pub scoring_run_id: i64,
-    pub created_at: DateTime<Utc>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+    #[schema(value_type = String, format = DateTime)]
+    pub created_at: Timestamp,
     pub epoch: i32,
     pub ui_id: String,
 }
@@ -170,6 +172,39 @@ pub async fn handler(
 mod tests {
     use super::*;
 
+    #[test]
+    #[allow(deprecated)]
+    fn score_breakdown_created_at_keeps_timestamp_text() {
+        let breakdown = ScoreBreakdown {
+            vote_account: "vote".to_string(),
+            score: 0.0,
+            min_score_eligible_algo: None,
+            rank: 1,
+            ui_hints: Vec::new(),
+            vemnde_votes: 0,
+            msol_votes: 0,
+            component_scores: Vec::new(),
+            component_ranks: Vec::new(),
+            component_values: Vec::new(),
+            component_weights: Vec::new(),
+            components: Vec::new(),
+            eligible_stake_algo: false,
+            eligible_stake_vemnde: false,
+            eligible_stake_mnde: false,
+            eligible_stake_msol: false,
+            target_stake_algo: 0,
+            target_stake_vemnde: 0,
+            target_stake_mnde: 0,
+            target_stake_msol: 0,
+            scoring_run_id: 1,
+            created_at: Timestamp::new(1_785_456_000, 120_000_000).unwrap(),
+            epoch: 1,
+            ui_id: "1".to_string(),
+        };
+        let value = serde_json::to_value(breakdown).unwrap();
+        assert_eq!(value["created_at"], "2026-07-31T00:00:00.120Z");
+    }
+
     fn scores(records: Vec<(&str, f64, u64)>) -> HashMap<String, ValidatorScoreRecord> {
         records
             .into_iter()
@@ -193,7 +228,7 @@ mod tests {
                         target_stake_vemnde: 0,
                         target_stake_msol: 0,
                         scoring_run_id: 1,
-                        created_at: Utc::now(),
+                        created_at: jiff::Timestamp::now(),
                     },
                 )
             })

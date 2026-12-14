@@ -1,0 +1,27 @@
+# Org ruleset runs get no CARGO_GIT_APP secrets for rust-common; property STATIC_ANALYSIS_RUST=SKIP.
+name: Static Analysis
+
+on:
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  static-analysis:
+    uses: marinade-finance/.github/.github/workflows/static-analysis.yml@main
+    secrets:
+      CARGO_GIT_APP_CLIENT_ID: ${{ secrets.CARGO_GIT_APP_CLIENT_ID }}
+      CARGO_GIT_APP_PRIVATE_KEY: ${{ secrets.CARGO_GIT_APP_PRIVATE_KEY }}
+    with:
+      rust-workspace:       ${{ vars.STATIC_ANALYSIS_RUST_WORKSPACE       || '.' }}
+      anchor-workspace:     ${{ vars.STATIC_ANALYSIS_ANCHOR_WORKSPACE     || '' }}
+      anchor-programs-path: ${{ vars.STATIC_ANALYSIS_ANCHOR_PROGRAMS_PATH || '' }}
+      run-rust:             ${{ vars.STATIC_ANALYSIS_RUN_RUST             || 'auto' }}
+      run-solana:           ${{ vars.STATIC_ANALYSIS_RUN_SOLANA           || 'auto' }}
+      anchor-cli-version:   ${{ vars.STATIC_ANALYSIS_ANCHOR_CLI_VERSION   || '0.31.1' }}
+      clippy-deny-warnings: ${{ vars.STATIC_ANALYSIS_CLIPPY_DENY_WARNINGS != 'false' }}
+      clippy-features:      ${{ vars.STATIC_ANALYSIS_CLIPPY_FEATURES      || 'auto' }}
+      clippy-extra-args:    ${{ vars.STATIC_ANALYSIS_CLIPPY_EXTRA_ARGS    || '' }}
+      xray-required:        ${{ vars.STATIC_ANALYSIS_XRAY_REQUIRED == 'true' }}

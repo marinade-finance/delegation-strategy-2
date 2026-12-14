@@ -1,7 +1,7 @@
 use crate::dto::{EventEpochRecord, PerformanceRecord, SettlementRecord};
 use crate::utils::DEFAULT_CACHE_EPOCHS;
-use chrono::{DateTime, Utc};
 use collect::validators_events::ValidatorsEventsSnapshot;
+use jiff::Timestamp;
 use log::info;
 use rust_decimal::prelude::*;
 use serde_yaml;
@@ -30,12 +30,13 @@ pub async fn store_events(
     let snapshot: ValidatorsEventsSnapshot = serde_yaml::from_reader(snapshot_file)
         .map_err(|e| anyhow::anyhow!("Failed to parse snapshot events file '{path}': {e}"))?;
 
-    let snapshot_created_at: DateTime<Utc> = snapshot.created_at.parse()?;
+    let snapshot_created_at: Timestamp =
+        crate::utils::parse_snapshot_created_at(&snapshot.created_at)?;
 
     info!(
         "Loaded the events snapshot from epoch {}. Snapshot created at {} loaded at epoch {}, slot index {}. {} records.",
         snapshot.from_epoch,
-        snapshot_created_at,
+        collect::timefmt::display_utc(snapshot_created_at),
         snapshot.loaded_at_epoch,
         snapshot.loaded_at_slot_index,
         snapshot.events.len()
@@ -49,7 +50,7 @@ pub async fn store_events(
         let reasons: Vec<&str> = chunk.iter().map(|r| r.reason.as_str()).collect();
         let metas: Vec<&str> = chunk.iter().map(|r| r.meta.as_str()).collect();
         let amounts: Vec<Decimal> = chunk.iter().map(|r| Decimal::from(r.amount)).collect();
-        let updated_ats: Vec<&DateTime<Utc>> = vec![&snapshot_created_at; chunk.len()];
+        let updated_ats: Vec<&Timestamp> = vec![&snapshot_created_at; chunk.len()];
         let created_ats = updated_ats.clone();
 
         let query = format!(
@@ -105,7 +106,7 @@ pub async fn store_events(
 /// `from = true` -> smallest epoch ending on/after `date`; else largest ending on/before.
 pub async fn resolve_epoch_for_date(
     psql_client: &Client,
-    date: DateTime<Utc>,
+    date: Timestamp,
     from: bool,
 ) -> anyhow::Result<Option<u64>> {
     let (cmp, order) = if from { (">=", "ASC") } else { ("<=", "DESC") };
@@ -188,7 +189,7 @@ pub async fn get_events_with_context(
             epoch,
             EventEpochRecord {
                 epoch,
-                epoch_end_at: row.get::<_, Option<DateTime<Utc>>>("epoch_end"),
+                epoch_end_at: row.get::<_, Option<Timestamp>>("epoch_end"),
                 performance: Some(PerformanceRecord {
                     blocks_produced: row.get::<_, Decimal>("blocks_produced").try_into()?,
                     leader_slots: row.get::<_, Decimal>("leader_slots").try_into()?,

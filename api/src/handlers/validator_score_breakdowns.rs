@@ -4,7 +4,7 @@ use std::convert::Infallible;
 use crate::metrics;
 use crate::utils::response::response_error;
 use crate::{cache::CachedMultiRunScores, context::WrappedContext};
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use store::dto::{ScoringRunRecord, ValidatorScoreRecord};
@@ -22,7 +22,8 @@ pub struct ResponseScoreBreakdowns {
 #[derive(Deserialize, Serialize, Debug, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct QueryParams {
-    query_from_date: Option<DateTime<Utc>>,
+    #[param(value_type = Option<String>, format = DateTime)]
+    query_from_date: Option<Timestamp>,
     query_vote_account: Option<String>,
 }
 
@@ -99,7 +100,7 @@ async fn get_and_validate_scores(
 }
 
 fn filter_scores_by_date(
-    from_date: DateTime<Utc>,
+    from_date: Timestamp,
     validator_scores: HashMap<Decimal, Vec<ValidatorScoreRecord>>,
 ) -> HashMap<Decimal, Vec<ValidatorScoreRecord>> {
     validator_scores

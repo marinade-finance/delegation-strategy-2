@@ -10,7 +10,7 @@ use crate::utils::response::{response_error, response_error_500};
 use crate::utils::validator_groups::{
     compare_group_rows, group_column, group_secondary_column, sort_groups,
 };
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use log::error;
 use rust_decimal::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -56,9 +56,13 @@ pub struct ResponseValidators {
     /// top-level rows under `with_operator_groups`.
     total_count: usize,
     /// When validator-bonds last answered for the `verified`/`protected` flags. Older than a few minutes means the flags are being reused because that API is failing.
-    bond_flags_updated_at: Option<DateTime<Utc>>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_opt_utc")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    bond_flags_updated_at: Option<Timestamp>,
     /// When apy-api last answered for `net_apy`. Older than a few minutes means those values are being reused because that API is failing.
-    net_apy_updated_at: Option<DateTime<Utc>>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_opt_utc")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    net_apy_updated_at: Option<Timestamp>,
     /// SIMD-0357 minimum balance by epoch, in lamports: rent of a v4 vote state plus the VAT of the next epoch. Includes the VAT also before Alpenglow burns it. `epoch_stats[].vat_eligible` compares `vote_account_lamports` against it. An epoch without a value is left out.
     vat_minimum_balances: BTreeMap<u64, Decimal>,
 }
@@ -70,7 +74,8 @@ pub struct QueryParams {
     /// Text search over validator name, vote account and identity. To also search other
     /// properties (datacenter location), set `search_properties=true`.
     query: Option<String>,
-    query_from_date: Option<DateTime<Utc>>,
+    #[param(value_type = Option<String>, format = DateTime)]
+    query_from_date: Option<Timestamp>,
     query_vote_accounts: Option<String>,
     query_identities: Option<String>,
     order_field: Option<OrderField>,
@@ -140,7 +145,7 @@ pub struct GetValidatorsConfig {
     pub query_client: Option<String>,
     pub query_block_engine: Option<String>,
     pub search_properties: Option<bool>,
-    pub query_from_date: Option<DateTime<Utc>>,
+    pub query_from_date: Option<Timestamp>,
     pub epochs: usize,
     pub with_operator_groups: bool,
 }
@@ -152,8 +157,8 @@ pub struct ValidatorsPage {
     /// Number of rows matching the query and filters, before `offset`/`limit`: validators, or
     /// top-level rows under `with_operator_groups`.
     pub total_count: usize,
-    pub bond_flags_updated_at: Option<DateTime<Utc>>,
-    pub net_apy_updated_at: Option<DateTime<Utc>>,
+    pub bond_flags_updated_at: Option<Timestamp>,
+    pub net_apy_updated_at: Option<Timestamp>,
     pub vat_minimum_balances: BTreeMap<u64, Decimal>,
 }
 
@@ -181,8 +186,12 @@ pub async fn get_validators(
         (
             cache.get_validators(),
             cache.get_validator_incidents(),
-            cache.bond_flags_updated_at().map(DateTime::<Utc>::from),
-            cache.net_apy_updated_at().map(DateTime::<Utc>::from),
+            cache
+                .bond_flags_updated_at()
+                .map(|t| Timestamp::try_from(t).unwrap()),
+            cache
+                .net_apy_updated_at()
+                .map(|t| Timestamp::try_from(t).unwrap()),
             cache.vat_minimum_balances.clone(),
         )
     };
@@ -767,6 +776,7 @@ pub async fn handler(
 mod tests {
     use super::*;
     use std::collections::HashMap;
+
     use store::dto::{
         client_label, client_lineage, client_vendor, IncidentRecord, ValidatorEpochStats,
         ValidatorWarning, UNKNOWN_CLIENT_NAME,
@@ -774,6 +784,30 @@ mod tests {
     use store::incidents::{
         CommissionRaise, DowntimeInterval, EpochBlockProduction, EpochClientVersion,
     };
+
+    #[test]
+    fn updated_at_fields_keep_timestamp_text() {
+        let response = |at| ResponseValidators {
+            validators: Vec::new(),
+            validators_aggregated: Vec::new(),
+            operators: None,
+            total_activated_stake: None,
+            current_epoch: None,
+            total_count: 0,
+            bond_flags_updated_at: at,
+            net_apy_updated_at: at,
+            vat_minimum_balances: BTreeMap::new(),
+        };
+        let value = serde_json::to_value(response(Some(
+            Timestamp::new(1_785_456_000, 120_000_000).unwrap(),
+        )))
+        .unwrap();
+        assert_eq!(value["bond_flags_updated_at"], "2026-07-31T00:00:00.120Z");
+        assert_eq!(value["net_apy_updated_at"], "2026-07-31T00:00:00.120Z");
+        let value = serde_json::to_value(response(None)).unwrap();
+        assert_eq!(value["bond_flags_updated_at"], serde_json::Value::Null);
+        assert_eq!(value["net_apy_updated_at"], serde_json::Value::Null);
+    }
 
     fn epoch_stat(epoch: u64, stake: i64) -> ValidatorEpochStats {
         ValidatorEpochStats {
@@ -1356,13 +1390,13 @@ mod tests {
 
     impl Material {
         fn down(mut self, vote_account: &str, epoch: u64, downtime_seconds: u64) -> Self {
-            let end_at = Utc::now();
+            let end_at = jiff::Timestamp::now();
             self.0
                 .records(vote_account)
                 .downtimes
                 .push(DowntimeInterval {
                     epoch,
-                    start_at: end_at - chrono::Duration::seconds(downtime_seconds as i64),
+                    start_at: end_at - jiff::SignedDuration::from_secs(downtime_seconds as i64),
                     end_at,
                     downtime_seconds,
                 });
@@ -1370,13 +1404,13 @@ mod tests {
         }
 
         fn produced(mut self, vote_account: &str, epoch: u64, missed_slots: u64) -> Self {
-            let epoch_end_at = Utc::now();
+            let epoch_end_at = jiff::Timestamp::now();
             self.0
                 .records(vote_account)
                 .block_production
                 .push(EpochBlockProduction {
                     epoch,
-                    epoch_start_at: epoch_end_at - chrono::Duration::days(2),
+                    epoch_start_at: epoch_end_at - jiff::SignedDuration::from_hours(24 * 2),
                     epoch_end_at,
                     leader_slots: FIXTURE_LEADER_SLOTS,
                     blocks_produced: FIXTURE_LEADER_SLOTS - missed_slots,
@@ -1398,7 +1432,7 @@ mod tests {
                 .push(CommissionRaise {
                     epoch,
                     epoch_slot: 1000,
-                    changed_at: Utc::now(),
+                    changed_at: jiff::Timestamp::now(),
                     commission_before: 5,
                     commission_after: 100,
                 });
@@ -1407,13 +1441,13 @@ mod tests {
 
         /// An epoch the validator ran 4.1.0 while its lineage had moved to 4.2.0.
         fn late_patch(mut self, vote_account: &str, epoch: u64) -> Self {
-            let epoch_end_at = Utc::now();
+            let epoch_end_at = jiff::Timestamp::now();
             self.0
                 .records(vote_account)
                 .running_late_client_versions
                 .push(EpochClientVersion {
                     epoch,
-                    epoch_start_at: epoch_end_at - chrono::Duration::days(2),
+                    epoch_start_at: epoch_end_at - jiff::SignedDuration::from_hours(24 * 2),
                     epoch_end_at,
                     version: "4.1.0".to_string(),
                     client_lineage: "agave".to_string(),

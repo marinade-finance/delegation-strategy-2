@@ -1,7 +1,7 @@
 use crate::utils::*;
-use chrono::{DateTime, Duration, Utc};
 use clap::Parser;
 use collect::validators_performance::{ValidatorPerformance, ValidatorsPerformanceSnapshot};
+use jiff::{SignedDuration, Timestamp};
 use log::{debug, info, warn};
 use rust_decimal::prelude::*;
 use serde_yaml;
@@ -50,12 +50,12 @@ pub async fn store_uptime(
     let snapshot: ValidatorsPerformanceSnapshot = serde_yaml::from_reader(snapshot_file)?;
     let mut validators_with_extended_status: HashSet<String> = HashSet::new();
     let snapshot_epoch: Decimal = snapshot.epoch.into();
-    let snapshot_created_at: DateTime<Utc> = snapshot.created_at.parse().unwrap();
+    let snapshot_created_at: Timestamp = parse_snapshot_created_at(&snapshot.created_at).unwrap();
     let default_status_end_at = snapshot_created_at
-        .checked_add_signed(Duration::minutes(1))
+        .checked_add(SignedDuration::from_mins(1))
         .unwrap();
-    let status_max_delay_to_extend = Duration::minutes(5);
-    let mut records_extensions: HashMap<i64, (DateTime<Utc>, Option<Decimal>)> = Default::default();
+    let status_max_delay_to_extend = SignedDuration::from_mins(5);
+    let mut records_extensions: HashMap<i64, (Timestamp, Option<Decimal>)> = Default::default();
 
     info!("Loaded the snapshot");
 
@@ -105,11 +105,9 @@ pub async fn store_uptime(
         let vote_account: &str = row.get("vote_account");
         let status: &str = row.get("status");
         let epoch: Decimal = row.get("epoch");
-        let start_at: DateTime<Utc> = row.get("start_at");
-        let end_at: DateTime<Utc> = row.get("end_at");
-        let latest_end_extension_at = end_at
-            .checked_add_signed(status_max_delay_to_extend)
-            .unwrap();
+        let start_at: Timestamp = row.get("start_at");
+        let end_at: Timestamp = row.get("end_at");
+        let latest_end_extension_at = end_at.checked_add(status_max_delay_to_extend).unwrap();
 
         if let Some(&(down, credits_total)) = statuses.get(vote_account) {
             let status_from_snapshot = status_from_down(down);
@@ -123,7 +121,11 @@ pub async fn store_uptime(
             }
         }
 
-        debug!("found uptime record: {id} {vote_account} {status} {start_at} {end_at}");
+        debug!(
+            "found uptime record: {id} {vote_account} {status} {} {}",
+            collect::timefmt::display_utc(start_at),
+            collect::timefmt::display_utc(end_at)
+        );
     }
 
     let mut query = UpdateQueryCombiner::new(

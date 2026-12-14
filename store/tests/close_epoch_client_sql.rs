@@ -1,12 +1,12 @@
 mod common;
 
-use chrono::{DateTime, Duration, TimeZone, Utc};
 use collect::validators::Snapshot;
 use collect::validators_performance::ValidatorRewards;
 use common::{
     migrated_client, run_close_epoch, skip_without_database, store_snapshot, validator_performance,
     validator_snapshot,
 };
+use jiff::{SignedDuration, Timestamp};
 use rust_decimal::Decimal;
 use std::collections::HashMap;
 use store::close_epoch::update_clients_from_versions;
@@ -39,12 +39,12 @@ const MITHRIL: Held = Held {
     version: "0.0.0",
 };
 
-fn t0() -> DateTime<Utc> {
-    Utc.with_ymd_and_hms(2026, 10, 20, 0, 0, 0).unwrap()
+fn t0() -> Timestamp {
+    "2026-10-20T00:00:00Z".parse::<Timestamp>().unwrap()
 }
 
-fn at(hours: i64) -> DateTime<Utc> {
-    t0() + Duration::hours(hours)
+fn at(hours: i64) -> Timestamp {
+    t0() + SignedDuration::from_hours(hours)
 }
 
 fn holding(client: Held, source: Option<&str>) -> Stored {
@@ -90,7 +90,7 @@ async fn set_stored(client: &Client, vote_account: &str, epoch: u64, stored: &St
         .unwrap();
 }
 
-async fn close(client: &Client, epoch: u64, start_at: DateTime<Utc>, end_at: DateTime<Utc>) {
+async fn close(client: &Client, epoch: u64, start_at: Timestamp, end_at: Timestamp) {
     client
         .execute(
             "INSERT INTO epochs (epoch, start_at, end_at, transaction_count, supply, inflation, inflation_taper, slots_per_year)
@@ -105,7 +105,7 @@ async fn version_row(
     client: &Client,
     vote_account: &str,
     epoch: u64,
-    created_at: DateTime<Utc>,
+    created_at: Timestamp,
     held: Option<Held>,
 ) {
     client
@@ -468,12 +468,12 @@ async fn close_epoch_stores_the_client_held_longest() {
 
     seed(&mut client, EPOCH, &["voteClosed"]).await;
     set_stored(&client, "voteClosed", EPOCH, &holding(B, None)).await;
-    let now = Utc::now();
+    let now = Timestamp::now();
     version_row(
         &client,
         "voteClosed",
         EPOCH,
-        now - Duration::hours(10),
+        now - SignedDuration::from_hours(10),
         Some(A),
     )
     .await;
@@ -481,7 +481,7 @@ async fn close_epoch_stores_the_client_held_longest() {
         &client,
         "voteClosed",
         EPOCH,
-        now - Duration::hours(1),
+        now - SignedDuration::from_hours(1),
         Some(B),
     )
     .await;

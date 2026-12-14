@@ -22,9 +22,13 @@ tokio-postgres = { workspace = true }
 openssl = { workspace = true }
 postgres-openssl = { workspace = true }
 store = { path = "../store" }
-chrono = { workspace = true }
+jiff = { workspace = true }
+marinade-utils = { workspace = true }
 tokio = { workspace = true }
 warp = { workspace = true }
 prometheus = { workspace = true }
 lazy_static = { workspace = true }
 utoipa = { workspace = true }
+
+[dev-dependencies]
+warp = { workspace = true, features = ["test"] }

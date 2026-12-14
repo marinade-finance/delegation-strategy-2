@@ -1,8 +1,8 @@
 use crate::utils::InsertQueryCombiner;
-use chrono::{DateTime, Utc};
 use clap::Parser;
 use collect::solana_service::NodeContact;
 use collect::validators_performance::ValidatorsPerformanceSnapshot;
+use jiff::Timestamp;
 use log::info;
 use rust_decimal::prelude::*;
 use serde_yaml;
@@ -57,7 +57,7 @@ struct ObservationRow {
 async fn touch_last_seen(
     psql_client: &Client,
     identities: &[String],
-    last_seen_at: DateTime<Utc>,
+    last_seen_at: Timestamp,
 ) -> anyhow::Result<u64> {
     if identities.is_empty() {
         return Ok(0);
@@ -91,7 +91,8 @@ pub async fn store_node_observations(
     let snapshot: ValidatorsPerformanceSnapshot = serde_yaml::from_reader(snapshot_file)?;
     let snapshot_epoch_slot: Decimal = snapshot.epoch_slot.into();
     let snapshot_epoch: Decimal = snapshot.epoch.into();
-    let snapshot_created_at: DateTime<Utc> = snapshot.created_at.parse()?;
+    let snapshot_created_at: Timestamp =
+        crate::utils::parse_snapshot_created_at(&snapshot.created_at)?;
 
     info!("Loaded the snapshot");
 

@@ -1,7 +1,7 @@
 mod common;
 
-use chrono::{DateTime, Utc};
 use common::{insert_slot_time, migrated_client, skip_without_database};
+use jiff::Timestamp;
 use rust_decimal::Decimal;
 use store::dto::SlotTimeStats;
 use store::utils::{
@@ -104,7 +104,7 @@ async fn insert_version_raw(
                 &version,
                 &client_id,
                 &client_id_raw,
-                &created_at.parse::<DateTime<Utc>>().unwrap(),
+                &created_at.parse::<Timestamp>().unwrap(),
             ],
         )
         .await

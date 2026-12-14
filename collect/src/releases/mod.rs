@@ -1,8 +1,8 @@
 use crate::common::CommonParams;
 use crate::solana_service::solana_client;
 use crate::validator_version::ValidatorVersion;
-use chrono::{DateTime, Utc};
 use clap::Parser;
+use jiff::Timestamp;
 use log::info;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -42,7 +42,8 @@ pub struct ReleaseEntry {
     pub client_version: ValidatorVersion,
     /// Publish time. The epoch it falls in is resolved when the snapshot is stored, against the
     /// `epochs` table this crate cannot reach.
-    pub released_at: Option<DateTime<Utc>>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_opt_utc")]
+    pub released_at: Option<Timestamp>,
     /// First epoch SFDP required this version.
     pub sfdp_floor_epoch: Option<u64>,
     /// First epoch the cluster's feature gates required this version.
@@ -143,7 +144,7 @@ pub fn collect_releases_info(
     common_params: CommonParams,
     params: ReleasesParams,
 ) -> anyhow::Result<()> {
-    let created_at = Utc::now();
+    let created_at = Timestamp::now();
     let mut fetchers: Vec<Box<dyn ReleaseFetcher>> = Vec::new();
 
     for name in &params.sources {
@@ -193,7 +194,7 @@ pub fn collect_releases_info(
         std::io::stdout(),
         &ReleasesSnapshot {
             version: DATA_VERSION,
-            created_at: created_at.to_rfc3339(),
+            created_at: marinade_utils::timefmt::format_utc_offset(created_at),
             releases,
         },
     )?;
@@ -204,6 +205,56 @@ pub fn collect_releases_info(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn entry(released_at: Option<Timestamp>) -> ReleaseEntry {
+        ReleaseEntry {
+            client_lineage: "agave".to_string(),
+            client_version: "4.2.2".parse().unwrap(),
+            released_at,
+            sfdp_floor_epoch: None,
+            feature_gate_epoch: None,
+            release_url: None,
+            source: ReleaseSource::Github,
+        }
+    }
+
+    const YAML_CASES: [(Option<(i64, i32)>, &str); 3] = [
+        (
+            Some((1_785_456_000, 0)),
+            "---\nclient_lineage: agave\nclient_version: 4.2.2\nreleased_at: \"2026-07-31T00:00:00Z\"\nsfdp_floor_epoch: ~\nfeature_gate_epoch: ~\nrelease_url: ~\nsource: github\n",
+        ),
+        (
+            Some((1_785_456_000, 120_000_000)),
+            "---\nclient_lineage: agave\nclient_version: 4.2.2\nreleased_at: \"2026-07-31T00:00:00.120Z\"\nsfdp_floor_epoch: ~\nfeature_gate_epoch: ~\nrelease_url: ~\nsource: github\n",
+        ),
+        (
+            None,
+            "---\nclient_lineage: agave\nclient_version: 4.2.2\nreleased_at: ~\nsfdp_floor_epoch: ~\nfeature_gate_epoch: ~\nrelease_url: ~\nsource: github\n",
+        ),
+    ];
+
+    #[test]
+    fn release_entry_yaml_keeps_timestamp_text() {
+        for (released_at, expected) in YAML_CASES {
+            let released_at = released_at.map(|(secs, nanos)| Timestamp::new(secs, nanos).unwrap());
+            assert_eq!(
+                serde_yaml::to_string(&entry(released_at)).unwrap(),
+                expected
+            );
+        }
+    }
+
+    #[test]
+    fn release_entry_yaml_round_trips() {
+        for (released_at, yaml) in YAML_CASES {
+            let parsed: ReleaseEntry = serde_yaml::from_str(yaml).unwrap();
+            assert_eq!(
+                parsed.released_at,
+                released_at.map(|(secs, nanos)| Timestamp::new(secs, nanos).unwrap()),
+                "{yaml}"
+            );
+        }
+    }
 
     #[test]
     fn lineage_splits_on_the_numbering_scheme() {

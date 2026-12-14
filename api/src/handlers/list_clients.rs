@@ -4,7 +4,7 @@ use crate::utils::order::{
     OrderDirection, OrderField, DEFAULT_ORDER_DIRECTION, DEFAULT_ORDER_FIELD,
 };
 use crate::utils::validator_groups::{page_tree, GetGroupsConfig, DEFAULT_LIMIT};
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use rust_decimal::prelude::*;
 use serde::{Deserialize, Serialize};
 use store::dto::ValidatorGroupNode;
@@ -17,7 +17,9 @@ pub struct ResponseClients {
     total_count: usize,
     total_activated_stake: Decimal,
     current_epoch: Option<u64>,
-    net_apy_updated_at: Option<DateTime<Utc>>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_opt_utc")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    net_apy_updated_at: Option<Timestamp>,
 }
 
 #[derive(Deserialize, Serialize, Debug, utoipa::IntoParams)]
@@ -66,7 +68,9 @@ pub async fn handler(
         let cache = &context.read().await.cache;
         (
             cache.get_client_groups(),
-            cache.net_apy_updated_at().map(DateTime::<Utc>::from),
+            cache
+                .net_apy_updated_at()
+                .map(|t| Timestamp::try_from(t).unwrap()),
         )
     };
     let page = page_tree(tree, &config);
@@ -81,4 +85,27 @@ pub async fn handler(
         }),
         StatusCode::OK,
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn net_apy_updated_at_keeps_timestamp_text() {
+        let response = |net_apy_updated_at| ResponseClients {
+            clients: Vec::new(),
+            total_count: 0,
+            total_activated_stake: Decimal::ZERO,
+            current_epoch: None,
+            net_apy_updated_at,
+        };
+        let value = serde_json::to_value(response(Some(
+            Timestamp::new(1_785_456_000, 120_000_000).unwrap(),
+        )))
+        .unwrap();
+        assert_eq!(value["net_apy_updated_at"], "2026-07-31T00:00:00.120Z");
+        let value = serde_json::to_value(response(None)).unwrap();
+        assert_eq!(value["net_apy_updated_at"], serde_json::Value::Null);
+    }
 }

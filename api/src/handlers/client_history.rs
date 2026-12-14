@@ -2,7 +2,7 @@ use crate::context::WrappedContext;
 use crate::metrics;
 use crate::utils::group_history::{group_history_reply, history_epochs, ResponseGroupHistory};
 use crate::utils::response::response_error;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use store::dto::ClientLevel;
 use warp::{http::StatusCode, Reply};
@@ -46,7 +46,7 @@ pub async fn handler(
             cache.get_client_history(&query_params.key, level),
             cache
                 .net_apy_history_updated_at()
-                .map(DateTime::<Utc>::from),
+                .map(|t| Timestamp::try_from(t).unwrap()),
         )
     };
 

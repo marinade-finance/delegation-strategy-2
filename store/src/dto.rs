@@ -1,4 +1,3 @@
-use chrono::{DateTime, Utc};
 use collect::solana_service::{resolve_client_id, ClientId};
 use collect::validators::{ValidatorDataCenter, ValidatorSnapshot};
 use collect::validators_block_rewards::ValidatorBlockRewards;
@@ -6,6 +5,7 @@ use collect::validators_jito::{
     MevTipDistributionValidatorSnapshot, PriorityFeeDistributionValidatorSnapshot,
 };
 use collect::validators_performance::ValidatorPerformance;
+use jiff::Timestamp;
 use rust_decimal::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -196,7 +196,7 @@ pub struct Validator {
     pub uptime_pct: Option<f64>,
     pub uptime: Option<Decimal>,
     pub downtime: Option<Decimal>,
-    pub updated_at: Option<DateTime<Utc>>,
+    pub updated_at: Option<Timestamp>,
     pub inflation_rewards_collector: Option<String>,
     pub block_revenue_collector: Option<String>,
     pub inflation_rewards_commission_bps: Option<i32>,
@@ -302,8 +302,12 @@ impl Validator {
 #[derive(Deserialize, Serialize, Debug, Clone, utoipa::ToSchema, Default)]
 pub struct ValidatorEpochStats {
     pub epoch: u64,
-    pub epoch_start_at: Option<DateTime<Utc>>,
-    pub epoch_end_at: Option<DateTime<Utc>>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_opt_utc")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    pub epoch_start_at: Option<Timestamp>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_opt_utc")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    pub epoch_end_at: Option<Timestamp>,
     /// The epoch's ceiling and floor across every commission sample and the applied rate. Both fold in `commission_effective`, which is a whole-percent projection rounded up from basis points, so either bound can read up to 1pp above the rate actually charged.
     pub commission_max_observed: Option<u8>,
     pub commission_min_observed: Option<u8>,
@@ -409,7 +413,9 @@ pub struct ValidatorRecord {
     pub identity: String,
     pub vote_account: String,
     pub start_epoch: u64,
-    pub start_date: Option<DateTime<Utc>>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_opt_utc")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    pub start_date: Option<Timestamp>,
     pub info_name: Option<String>,
     pub info_url: Option<String>,
     pub info_keybase: Option<String>,
@@ -552,11 +558,19 @@ impl ValidatorRecord {
 #[derive(Deserialize, Serialize, Debug, Clone, utoipa::ToSchema)]
 pub struct UptimeRecord {
     pub epoch: u64,
-    pub epoch_start_at: DateTime<Utc>,
-    pub epoch_end_at: DateTime<Utc>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+    #[schema(value_type = String, format = DateTime)]
+    pub epoch_start_at: Timestamp,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+    #[schema(value_type = String, format = DateTime)]
+    pub epoch_end_at: Timestamp,
     pub status: String,
-    pub start_at: DateTime<Utc>,
-    pub end_at: DateTime<Utc>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+    #[schema(value_type = String, format = DateTime)]
+    pub start_at: Timestamp,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+    #[schema(value_type = String, format = DateTime)]
+    pub end_at: Timestamp,
 }
 
 /// One incident on a validator. `incident_type` says which kind, and which fields are present.
@@ -566,8 +580,12 @@ pub enum IncidentRecord {
     /// One DOWN interval from the uptimes table.
     Downtime {
         epoch: u64,
-        start_at: DateTime<Utc>,
-        end_at: DateTime<Utc>,
+        #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+        #[schema(value_type = String, format = DateTime)]
+        start_at: Timestamp,
+        #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+        #[schema(value_type = String, format = DateTime)]
+        end_at: Timestamp,
         downtime_seconds: u64,
         /// The epoch's block production, whenever there was any to measure. Breach or not: this
         /// record exists because the validator went down, and these are the numbers alongside it.
@@ -577,8 +595,12 @@ pub enum IncidentRecord {
     /// A closed epoch the validator was up for but produced too few of its leader slots in.
     BlockProduction {
         epoch: u64,
-        epoch_start_at: DateTime<Utc>,
-        epoch_end_at: DateTime<Utc>,
+        #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+        #[schema(value_type = String, format = DateTime)]
+        epoch_start_at: Timestamp,
+        #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+        #[schema(value_type = String, format = DateTime)]
+        epoch_end_at: Timestamp,
         block_production: BlockProductionDetail,
     },
     /// An epoch the validator raised its inflation commission in, to
@@ -590,7 +612,9 @@ pub enum IncidentRecord {
         /// 90 or above.
         commission_after: u8,
         /// When the raised rate was first sampled.
-        changed_at: DateTime<Utc>,
+        #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+        #[schema(value_type = String, format = DateTime)]
+        changed_at: Timestamp,
         epoch_slot: u64,
     },
     /// A run of epochs with a 30-day sandwich rate far above the cluster median. The numbers
@@ -598,8 +622,12 @@ pub enum IncidentRecord {
     Sandwich {
         first_epoch: u64,
         last_epoch: u64,
-        epoch_start_at: DateTime<Utc>,
-        epoch_end_at: DateTime<Utc>,
+        #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+        #[schema(value_type = String, format = DateTime)]
+        epoch_start_at: Timestamp,
+        #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+        #[schema(value_type = String, format = DateTime)]
+        epoch_end_at: Timestamp,
         peak_epoch: u64,
         /// Blocks over the 30-day window the rate is measured on, not over the epoch.
         blocks_produced: u64,
@@ -616,8 +644,12 @@ pub enum IncidentRecord {
     /// Measured against adoption in the same lineage, not the floors `/releases` publishes.
     RunningLateClientVersion {
         epoch: u64,
-        epoch_start_at: DateTime<Utc>,
-        epoch_end_at: DateTime<Utc>,
+        #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+        #[schema(value_type = String, format = DateTime)]
+        epoch_start_at: Timestamp,
+        #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+        #[schema(value_type = String, format = DateTime)]
+        epoch_end_at: Timestamp,
         version: String,
         /// `agave`, `frankendancer`, `firedancer`, `mithril` or `sig`.
         client_lineage: String,
@@ -667,7 +699,7 @@ impl IncidentRecord {
     /// When the incident started, for ordering: a downtime interval when it went down, a block
     /// production or sandwich epoch when the epoch began, a commission spike when the raise was
     /// sampled.
-    pub fn started_at(&self) -> DateTime<Utc> {
+    pub fn started_at(&self) -> Timestamp {
         match self {
             Self::Downtime { start_at, .. } => *start_at,
             Self::BlockProduction { epoch_start_at, .. } => *epoch_start_at,
@@ -729,7 +761,9 @@ pub struct VersionRecord {
     pub client_id_raw: Option<String>,
     pub feature_set: Option<u32>,
     pub shred_version: Option<u16>,
-    pub created_at: DateTime<Utc>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+    #[schema(value_type = String, format = DateTime)]
+    pub created_at: Timestamp,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, utoipa::ToSchema)]
@@ -740,9 +774,13 @@ pub struct ReleaseRecord {
     pub client_version: String,
     /// Epoch the release was published in, resolved from `released_at` against the epochs we hold.
     pub available_epoch: Option<u64>,
-    pub released_at: Option<DateTime<Utc>>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_opt_utc")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    pub released_at: Option<Timestamp>,
     pub release_url: Option<String>,
-    pub updated_at: DateTime<Utc>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+    #[schema(value_type = String, format = DateTime)]
+    pub updated_at: Timestamp,
 }
 
 /// A version the Solana Foundation Delegation Program required, and the epoch it started requiring it.
@@ -783,7 +821,9 @@ pub struct PerformanceRecord {
 #[derive(Deserialize, Serialize, Debug, Clone, utoipa::ToSchema)]
 pub struct EventEpochRecord {
     pub epoch: u64,
-    pub epoch_end_at: Option<DateTime<Utc>>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_opt_utc")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    pub epoch_end_at: Option<Timestamp>,
     pub performance: Option<PerformanceRecord>,
     pub uptime_pct: Option<f64>,
     pub downtime: Option<u64>,
@@ -793,22 +833,34 @@ pub struct EventEpochRecord {
 #[derive(Deserialize, Serialize, Debug, Clone, utoipa::ToSchema)]
 pub struct CommissionRecord {
     pub epoch: u64,
-    pub epoch_start_at: DateTime<Utc>,
-    pub epoch_end_at: DateTime<Utc>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+    #[schema(value_type = String, format = DateTime)]
+    pub epoch_start_at: Timestamp,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+    #[schema(value_type = String, format = DateTime)]
+    pub epoch_end_at: Timestamp,
     pub epoch_slot: u64,
     pub commission: u8,
-    pub created_at: DateTime<Utc>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+    #[schema(value_type = String, format = DateTime)]
+    pub created_at: Timestamp,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, utoipa::ToSchema)]
 pub struct TakeRateRecord {
     pub epoch: u64,
-    pub epoch_start_at: Option<DateTime<Utc>>,
-    pub epoch_end_at: Option<DateTime<Utc>>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_opt_utc")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    pub epoch_start_at: Option<Timestamp>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_opt_utc")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    pub epoch_end_at: Option<Timestamp>,
     pub realized_take_rate: f64,
     /// Take rate implied by the epoch's commissions, weighted by the epoch's reward mix.
     pub expected_take_rate: Option<f64>,
-    pub created_at: DateTime<Utc>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+    #[schema(value_type = String, format = DateTime)]
+    pub created_at: Timestamp,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, utoipa::ToSchema)]
@@ -817,7 +869,9 @@ pub struct RuggerRecord {
     pub occurrences: u64,
     pub observed_commissions: Vec<u64>,
     pub min_commissions: Vec<u64>,
-    pub created_at: DateTime<Utc>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+    #[schema(value_type = String, format = DateTime)]
+    pub created_at: Timestamp,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, utoipa::ToSchema)]
@@ -902,7 +956,9 @@ pub struct GroupLocation {
 #[derive(Deserialize, Serialize, Debug, Clone, Default, PartialEq, utoipa::ToSchema)]
 pub struct ClientRelease {
     pub version: String,
-    pub released_at: Option<DateTime<Utc>>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_opt_utc")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    pub released_at: Option<Timestamp>,
     pub url: Option<String>,
 }
 
@@ -1150,8 +1206,12 @@ pub enum ClientLevel {
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, utoipa::ToSchema)]
 pub struct GroupHistoryEpoch {
     pub epoch: u64,
-    pub epoch_start_at: Option<DateTime<Utc>>,
-    pub epoch_end_at: Option<DateTime<Utc>>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_opt_utc")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    pub epoch_start_at: Option<Timestamp>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_opt_utc")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    pub epoch_end_at: Option<Timestamp>,
     pub total_stake: Decimal,
     pub stake_share: f64,
     pub validator_count: u64,
@@ -1193,7 +1253,9 @@ pub struct ClusterStats {
 #[derive(Deserialize, Serialize, Debug, Clone, utoipa::ToSchema)]
 pub struct ValidatorsAggregated {
     pub epoch: u64,
-    pub epoch_start_date: Option<DateTime<Utc>>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_opt_utc")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    pub epoch_start_date: Option<Timestamp>,
     pub avg_marinade_score: Option<f64>,
     pub avg_apy: Option<f64>,
 }
@@ -1236,7 +1298,9 @@ pub struct ValidatorScoreRecord {
     pub target_stake_vemnde: u64,
     pub target_stake_msol: u64,
     pub scoring_run_id: i64,
-    pub created_at: DateTime<Utc>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+    #[schema(value_type = String, format = DateTime)]
+    pub created_at: Timestamp,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, utoipa::ToSchema)]
@@ -1255,13 +1319,16 @@ pub struct ValidatorScoreV2Record {
     pub target_stake_vemnde: f64,
     pub target_stake_msol: f64,
     pub scoring_run_id: i64,
-    pub created_at: DateTime<Utc>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+    #[schema(value_type = String, format = DateTime)]
+    pub created_at: Timestamp,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
 pub struct ScoringRunRecord {
     pub scoring_run_id: Decimal,
-    pub created_at: DateTime<Utc>,
+    #[serde(serialize_with = "marinade_utils::timefmt::serialize_utc")]
+    pub created_at: Timestamp,
     pub epoch: i32,
     pub components: Vec<String>,
     pub component_weights: Vec<f64>,
@@ -1529,5 +1596,328 @@ mod tests {
         })
         .unwrap();
         assert_eq!(node["children"][0], combo);
+    }
+
+    const TS_120: &str = "2026-07-31T00:00:00.120Z";
+
+    fn t120() -> Timestamp {
+        Timestamp::new(1_785_456_000, 120_000_000).unwrap()
+    }
+
+    fn assert_fields<T: Serialize>(record: &T, fields: &[&str]) {
+        let value = serde_json::to_value(record).unwrap();
+        for field in fields {
+            assert_eq!(value[field], TS_120, "{field}");
+        }
+    }
+
+    fn assert_null_fields<T: Serialize>(record: &T, fields: &[&str]) {
+        let value = serde_json::to_value(record).unwrap();
+        for field in fields {
+            assert_eq!(value[field], serde_json::Value::Null, "{field}");
+        }
+    }
+
+    fn version_record(created_at: Timestamp) -> VersionRecord {
+        VersionRecord {
+            epoch: 1,
+            version: None,
+            client_id: None,
+            client_name: "Unknown".to_string(),
+            client_label: "Unknown".to_string(),
+            client_vendor: None,
+            client_lineage: None,
+            client_id_raw: None,
+            feature_set: None,
+            shred_version: None,
+            created_at,
+        }
+    }
+
+    #[test]
+    fn validator_stats_and_record_timestamps_keep_trailing_zeros() {
+        let stats = ValidatorEpochStats {
+            epoch_start_at: Some(t120()),
+            epoch_end_at: Some(t120()),
+            ..Default::default()
+        };
+        assert_fields(&stats, &["epoch_start_at", "epoch_end_at"]);
+        assert_null_fields(
+            &ValidatorEpochStats::default(),
+            &["epoch_start_at", "epoch_end_at"],
+        );
+
+        let record = ValidatorRecord {
+            start_date: Some(t120()),
+            ..Default::default()
+        };
+        assert_fields(&record, &["start_date"]);
+        assert_null_fields(&ValidatorRecord::default(), &["start_date"]);
+    }
+
+    #[test]
+    fn uptime_and_incident_timestamps_keep_trailing_zeros() {
+        let uptime = UptimeRecord {
+            epoch: 1,
+            epoch_start_at: t120(),
+            epoch_end_at: t120(),
+            status: "UP".to_string(),
+            start_at: t120(),
+            end_at: t120(),
+        };
+        assert_fields(
+            &uptime,
+            &["epoch_start_at", "epoch_end_at", "start_at", "end_at"],
+        );
+
+        let block_production = BlockProductionDetail {
+            leader_slots: 1,
+            blocks_produced: 1,
+            missed_slots: 0,
+            skip_rate: 0.0,
+            cluster_skip_rate: 0.0,
+            threshold: 0.0,
+            counts_as_incident: false,
+        };
+        assert_fields(
+            &IncidentRecord::Downtime {
+                epoch: 1,
+                start_at: t120(),
+                end_at: t120(),
+                downtime_seconds: 1,
+                block_production: None,
+            },
+            &["start_at", "end_at"],
+        );
+        assert_fields(
+            &IncidentRecord::BlockProduction {
+                epoch: 1,
+                epoch_start_at: t120(),
+                epoch_end_at: t120(),
+                block_production,
+            },
+            &["epoch_start_at", "epoch_end_at"],
+        );
+        assert_fields(
+            &IncidentRecord::CommissionSpike {
+                epoch: 1,
+                commission_before: 5,
+                commission_after: 100,
+                changed_at: t120(),
+                epoch_slot: 1,
+            },
+            &["changed_at"],
+        );
+        assert_fields(
+            &IncidentRecord::Sandwich {
+                first_epoch: 1,
+                last_epoch: 1,
+                epoch_start_at: t120(),
+                epoch_end_at: t120(),
+                peak_epoch: 1,
+                blocks_produced: 1,
+                blocks_with_sandwiches: 1,
+                sandwich_rate_30d: 1.0,
+                sandwich_rate_60d: None,
+                cluster_median_rate: 1.0,
+                threshold: 1.0,
+            },
+            &["epoch_start_at", "epoch_end_at"],
+        );
+        assert_fields(
+            &IncidentRecord::RunningLateClientVersion {
+                epoch: 1,
+                epoch_start_at: t120(),
+                epoch_end_at: t120(),
+                version: "4.1.0".to_string(),
+                client_lineage: "agave".to_string(),
+                newer_stake_share: 0.0,
+                newer_version_stake_shares: Vec::new(),
+            },
+            &["epoch_start_at", "epoch_end_at"],
+        );
+    }
+
+    #[test]
+    fn version_and_release_timestamps_keep_trailing_zeros() {
+        assert_fields(&version_record(t120()), &["created_at"]);
+
+        let release = |released_at| ReleaseRecord {
+            client_lineage: "agave".to_string(),
+            client_version: "4.2.2".to_string(),
+            available_epoch: None,
+            released_at,
+            release_url: None,
+            updated_at: t120(),
+        };
+        assert_fields(&release(Some(t120())), &["released_at", "updated_at"]);
+        assert_null_fields(&release(None), &["released_at"]);
+
+        let client_release = ClientRelease {
+            released_at: Some(t120()),
+            ..Default::default()
+        };
+        assert_fields(&client_release, &["released_at"]);
+        assert_null_fields(&ClientRelease::default(), &["released_at"]);
+    }
+
+    #[test]
+    fn epoch_record_timestamps_keep_trailing_zeros() {
+        let event = |epoch_end_at| EventEpochRecord {
+            epoch: 1,
+            epoch_end_at,
+            performance: None,
+            uptime_pct: None,
+            downtime: None,
+            settlements: Vec::new(),
+        };
+        assert_fields(&event(Some(t120())), &["epoch_end_at"]);
+        assert_null_fields(&event(None), &["epoch_end_at"]);
+
+        let commission = CommissionRecord {
+            epoch: 1,
+            epoch_start_at: t120(),
+            epoch_end_at: t120(),
+            epoch_slot: 1,
+            commission: 5,
+            created_at: t120(),
+        };
+        assert_fields(
+            &commission,
+            &["epoch_start_at", "epoch_end_at", "created_at"],
+        );
+
+        let take_rate = |at| TakeRateRecord {
+            epoch: 1,
+            epoch_start_at: at,
+            epoch_end_at: at,
+            realized_take_rate: 0.0,
+            expected_take_rate: None,
+            created_at: t120(),
+        };
+        assert_fields(
+            &take_rate(Some(t120())),
+            &["epoch_start_at", "epoch_end_at", "created_at"],
+        );
+        assert_null_fields(&take_rate(None), &["epoch_start_at", "epoch_end_at"]);
+
+        let rugger = RuggerRecord {
+            epochs: Vec::new(),
+            occurrences: 0,
+            observed_commissions: Vec::new(),
+            min_commissions: Vec::new(),
+            created_at: t120(),
+        };
+        assert_fields(&rugger, &["created_at"]);
+
+        let history = |at| GroupHistoryEpoch {
+            epoch: 1,
+            epoch_start_at: at,
+            epoch_end_at: at,
+            total_stake: Decimal::ZERO,
+            stake_share: 0.0,
+            validator_count: 0,
+            net_apy: None,
+            take_rate: None,
+            expected_take_rate: None,
+        };
+        assert_fields(&history(Some(t120())), &["epoch_start_at", "epoch_end_at"]);
+        assert_null_fields(&history(None), &["epoch_start_at", "epoch_end_at"]);
+
+        let aggregated = |epoch_start_date| ValidatorsAggregated {
+            epoch: 1,
+            epoch_start_date,
+            avg_marinade_score: None,
+            avg_apy: None,
+        };
+        assert_fields(&aggregated(Some(t120())), &["epoch_start_date"]);
+        assert_null_fields(&aggregated(None), &["epoch_start_date"]);
+    }
+
+    #[test]
+    fn scoring_timestamps_keep_trailing_zeros() {
+        let score = ValidatorScoreRecord {
+            vote_account: "vote".to_string(),
+            score: 0.0,
+            rank: 1,
+            vemnde_votes: 0,
+            msol_votes: 0,
+            ui_hints: Vec::new(),
+            component_scores: Vec::new(),
+            component_ranks: Vec::new(),
+            component_values: Vec::new(),
+            eligible_stake_algo: false,
+            eligible_stake_vemnde: false,
+            eligible_stake_msol: false,
+            target_stake_algo: 0,
+            target_stake_vemnde: 0,
+            target_stake_msol: 0,
+            scoring_run_id: 1,
+            created_at: t120(),
+        };
+        assert_fields(&score, &["created_at"]);
+
+        let score_v2 = ValidatorScoreV2Record {
+            vote_account: "vote".to_string(),
+            score: 0.0,
+            rank: 1,
+            vemnde_votes: 0.0,
+            msol_votes: 0.0,
+            ui_hints: Vec::new(),
+            component_scores: Vec::new(),
+            eligible_stake_algo: false,
+            eligible_stake_vemnde: false,
+            eligible_stake_msol: false,
+            target_stake_algo: 0.0,
+            target_stake_vemnde: 0.0,
+            target_stake_msol: 0.0,
+            scoring_run_id: 1,
+            created_at: t120(),
+        };
+        assert_fields(&score_v2, &["created_at"]);
+
+        let run = ScoringRunRecord {
+            scoring_run_id: Decimal::ONE,
+            created_at: t120(),
+            epoch: 1,
+            components: Vec::new(),
+            component_weights: Vec::new(),
+            ui_id: "1".to_string(),
+        };
+        assert_fields(&run, &["created_at"]);
+    }
+
+    #[test]
+    fn score_v2_created_at_decodes() {
+        let cases = [
+            ("2024-12-05T07:01:30.288Z", 1_733_382_090, 288_000_000),
+            ("2026-01-02T03:04:05Z", 1_767_323_045, 0),
+            ("2026-01-02T03:04:05.123456Z", 1_767_323_045, 123_456_000),
+        ];
+        for (text, secs, nanos) in cases {
+            let json = serde_json::json!({
+                "vote_account": "vote",
+                "score": 0.9,
+                "rank": 1,
+                "vemnde_votes": 0,
+                "msol_votes": 0,
+                "ui_hints": [],
+                "component_scores": [],
+                "eligible_stake_algo": true,
+                "eligible_stake_vemnde": true,
+                "eligible_stake_msol": true,
+                "target_stake_algo": 0,
+                "target_stake_vemnde": 0,
+                "target_stake_msol": 0,
+                "scoring_run_id": 293,
+                "created_at": text,
+            });
+            let record: ValidatorScoreV2Record = serde_json::from_value(json).unwrap();
+            assert_eq!(
+                record.created_at,
+                Timestamp::new(secs, nanos).unwrap(),
+                "{text}"
+            );
+        }
     }
 }

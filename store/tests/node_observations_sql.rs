@@ -1,11 +1,11 @@
 mod common;
 
-use chrono::{DateTime, Utc};
 use clap::Parser;
 use collect::slot_params::baseline_slots_per_year;
 use collect::solana_service::NodeContact;
 use collect::validators_performance::ValidatorsPerformanceSnapshot;
 use common::{migrated_client, skip_without_database, write_yaml};
+use jiff::Timestamp;
 use store::node_observations::{store_node_observations, StoreNodeObservationsParams};
 use tokio_postgres::{Client, Row};
 
@@ -445,12 +445,12 @@ async fn an_unchanged_node_keeps_one_row_but_advances_last_seen_at() {
     let rows = rows_for(&client, "identityA").await;
     assert_eq!(rows.len(), 1);
     assert_eq!(
-        rows[0].get::<_, DateTime<Utc>>("created_at"),
-        "2026-07-31T00:00:00Z".parse::<DateTime<Utc>>().unwrap()
+        rows[0].get::<_, Timestamp>("created_at"),
+        "2026-07-31T00:00:00Z".parse::<Timestamp>().unwrap()
     );
     assert_eq!(
-        rows[0].get::<_, DateTime<Utc>>("last_seen_at"),
-        "2026-08-30T00:00:00Z".parse::<DateTime<Utc>>().unwrap()
+        rows[0].get::<_, Timestamp>("last_seen_at"),
+        "2026-08-30T00:00:00Z".parse::<Timestamp>().unwrap()
     );
 }
 
@@ -480,12 +480,12 @@ async fn a_replayed_older_snapshot_does_not_move_last_seen_at_backward() {
     let rows = rows_for(&client, "identityA").await;
     assert_eq!(rows.len(), 1);
     assert_eq!(
-        rows[0].get::<_, DateTime<Utc>>("created_at"),
-        "2026-08-30T00:00:00Z".parse::<DateTime<Utc>>().unwrap()
+        rows[0].get::<_, Timestamp>("created_at"),
+        "2026-08-30T00:00:00Z".parse::<Timestamp>().unwrap()
     );
     assert_eq!(
-        rows[0].get::<_, DateTime<Utc>>("last_seen_at"),
-        "2026-08-30T00:00:00Z".parse::<DateTime<Utc>>().unwrap()
+        rows[0].get::<_, Timestamp>("last_seen_at"),
+        "2026-08-30T00:00:00Z".parse::<Timestamp>().unwrap()
     );
 }
 
@@ -525,12 +525,12 @@ async fn a_node_absent_from_the_snapshot_keeps_its_old_last_seen_at() {
     .await;
 
     assert_eq!(
-        rows_for(&client, "identityLeaves").await[0].get::<_, DateTime<Utc>>("last_seen_at"),
-        "2026-07-31T00:00:00Z".parse::<DateTime<Utc>>().unwrap()
+        rows_for(&client, "identityLeaves").await[0].get::<_, Timestamp>("last_seen_at"),
+        "2026-07-31T00:00:00Z".parse::<Timestamp>().unwrap()
     );
     assert_eq!(
-        rows_for(&client, "identityStays").await[0].get::<_, DateTime<Utc>>("last_seen_at"),
-        "2026-08-30T00:00:00Z".parse::<DateTime<Utc>>().unwrap()
+        rows_for(&client, "identityStays").await[0].get::<_, Timestamp>("last_seen_at"),
+        "2026-08-30T00:00:00Z".parse::<Timestamp>().unwrap()
     );
 }
 
@@ -569,11 +569,11 @@ async fn a_changed_node_does_not_advance_the_superseded_row() {
     let rows = rows_for(&client, "identityA").await;
     assert_eq!(rows.len(), 2);
     assert_eq!(
-        rows[0].get::<_, DateTime<Utc>>("last_seen_at"),
-        "2026-07-31T00:00:00Z".parse::<DateTime<Utc>>().unwrap()
+        rows[0].get::<_, Timestamp>("last_seen_at"),
+        "2026-07-31T00:00:00Z".parse::<Timestamp>().unwrap()
     );
     assert_eq!(
-        rows[1].get::<_, DateTime<Utc>>("last_seen_at"),
-        "2026-08-30T00:00:00Z".parse::<DateTime<Utc>>().unwrap()
+        rows[1].get::<_, Timestamp>("last_seen_at"),
+        "2026-08-30T00:00:00Z".parse::<Timestamp>().unwrap()
     );
 }

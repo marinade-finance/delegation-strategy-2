@@ -2,7 +2,7 @@ use super::{firedancer_lineage, ReleaseEntry, ReleaseFetcher, ReleaseSource};
 use crate::common::{retry_blocking, QuadraticBackoffStrategy};
 use crate::validator_version::ValidatorVersion;
 use anyhow::Context;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use log::{debug, info, warn};
 use serde::Deserialize;
 use std::time::Duration;
@@ -22,7 +22,7 @@ const REPOS: [(&str, Option<&str>); 2] = [
 #[derive(Debug, Deserialize)]
 struct GithubRelease {
     tag_name: String,
-    published_at: Option<DateTime<Utc>>,
+    published_at: Option<Timestamp>,
     #[serde(default)]
     draft: bool,
     html_url: Option<String>,
@@ -137,5 +137,26 @@ impl ReleaseFetcher for GithubFetcher {
             entries.extend(self.fetch_repo(repo, lineage)?);
         }
         Ok(entries)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn github_published_at_decodes() {
+        let releases: Vec<GithubRelease> = serde_json::from_str(
+            r#"[
+                {"tag_name": "v2.0.0", "published_at": "2024-01-01T00:00:00Z", "draft": false, "html_url": null},
+                {"tag_name": "v2.0.1", "published_at": null, "draft": false, "html_url": null}
+            ]"#,
+        )
+        .unwrap();
+        assert_eq!(
+            releases[0].published_at,
+            Some(Timestamp::new(1_704_067_200, 0).unwrap())
+        );
+        assert_eq!(releases[1].published_at, None);
     }
 }

@@ -1,8 +1,8 @@
 mod common;
 
-use chrono::{DateTime, Duration, Utc};
 use collect::whois_service::{Coordinates, IpInfo};
 use common::{migrated_client, skip_without_database};
+use jiff::{SignedDuration, Timestamp};
 use store::ip_info::{select_stale_ips, select_unknown_ips, upsert_ip_info};
 use tokio_postgres::Client;
 
@@ -31,7 +31,7 @@ async fn observe(client: &Client, identity: &str, ip: Option<&str>, last_seen_ag
         .unwrap();
 }
 
-async fn enrich(client: &Client, ip: &str, fetched_at: DateTime<Utc>) {
+async fn enrich(client: &Client, ip: &str, fetched_at: Timestamp) {
     upsert_ip_info(client, &[(ip.to_string(), info(Some("Brno")))], fetched_at)
         .await
         .unwrap();
@@ -52,7 +52,7 @@ async fn only_addresses_never_looked_up_are_offered() {
     observe(&client, "identityD", Some("127.0.0.1"), "1 minute").await;
     observe(&client, "identityE", Some("10.0.0.1"), "1 minute").await;
     observe(&client, "identityF", Some("3.3.3.3"), "30 days").await;
-    enrich(&client, "2.2.2.2", Utc::now()).await;
+    enrich(&client, "2.2.2.2", Timestamp::now()).await;
 
     let unknown = select_unknown_ips(&client, 7).await.unwrap();
 
@@ -76,7 +76,12 @@ async fn an_unchanged_node_is_still_offered_for_lookup_and_refresh() {
         vec!["1.1.1.1".to_string()]
     );
 
-    enrich(&client, "1.1.1.1", Utc::now() - Duration::days(9)).await;
+    enrich(
+        &client,
+        "1.1.1.1",
+        Timestamp::now() - SignedDuration::from_hours(24 * 9),
+    )
+    .await;
 
     assert_eq!(
         select_stale_ips(&client, 10, 7).await.unwrap(),
@@ -94,7 +99,12 @@ async fn the_refresh_takes_the_oldest_addresses_up_to_the_limit() {
 
     for (ip, days) in [("1.1.1.1", 1), ("2.2.2.2", 3), ("3.3.3.3", 2)] {
         observe(&client, "identityShared", Some(ip), "1 minute").await;
-        enrich(&client, ip, Utc::now() - Duration::days(days)).await;
+        enrich(
+            &client,
+            ip,
+            Timestamp::now() - SignedDuration::from_hours(24 * days),
+        )
+        .await;
     }
 
     let stale = select_stale_ips(&client, 2, 7).await.unwrap();
@@ -112,8 +122,18 @@ async fn an_address_the_cluster_left_is_not_refreshed() {
 
     observe(&client, "identityStillHere", Some("1.1.1.1"), "1 hour").await;
     observe(&client, "identityGone", Some("2.2.2.2"), "30 days").await;
-    enrich(&client, "1.1.1.1", Utc::now() - Duration::days(9)).await;
-    enrich(&client, "2.2.2.2", Utc::now() - Duration::days(10)).await;
+    enrich(
+        &client,
+        "1.1.1.1",
+        Timestamp::now() - SignedDuration::from_hours(24 * 9),
+    )
+    .await;
+    enrich(
+        &client,
+        "2.2.2.2",
+        Timestamp::now() - SignedDuration::from_hours(24 * 10),
+    )
+    .await;
 
     let stale = select_stale_ips(&client, 10, 7).await.unwrap();
 
@@ -128,8 +148,8 @@ async fn a_refresh_overwrites_every_field_including_back_to_null() {
     }
     let client = migrated_client(schema).await.unwrap();
 
-    // Fixed instants, not now(): timestamptz keeps microseconds and Utc::now() carries nanoseconds.
-    let first: DateTime<Utc> = "2026-07-30T00:00:00Z".parse().unwrap();
+    // Fixed instants, not now(): timestamptz keeps microseconds and Timestamp::now() carries nanoseconds.
+    let first: Timestamp = "2026-07-30T00:00:00Z".parse().unwrap();
     assert_eq!(
         upsert_ip_info(
             &client,
@@ -151,9 +171,9 @@ async fn a_refresh_overwrites_every_field_including_back_to_null() {
         Some("Brno")
     );
     assert_eq!(row.get::<_, Option<f64>>("coordinates_lat"), Some(1.5));
-    assert_eq!(row.get::<_, DateTime<Utc>>("fetched_at"), first);
+    assert_eq!(row.get::<_, Timestamp>("fetched_at"), first);
 
-    let second: DateTime<Utc> = "2026-07-31T00:00:00Z".parse().unwrap();
+    let second: Timestamp = "2026-07-31T00:00:00Z".parse().unwrap();
     assert_eq!(
         upsert_ip_info(&client, &[("1.1.1.1".to_string(), info(None))], second)
             .await
@@ -166,7 +186,7 @@ async fn a_refresh_overwrites_every_field_including_back_to_null() {
         .await
         .unwrap();
     assert_eq!(row.get::<_, Option<String>>("city"), None);
-    assert_eq!(row.get::<_, DateTime<Utc>>("fetched_at"), second);
+    assert_eq!(row.get::<_, Timestamp>("fetched_at"), second);
     assert_eq!(
         client
             .query_one("SELECT count(*) FROM ip_info", &[])
@@ -188,7 +208,7 @@ async fn a_32_bit_asn_survives_storage() {
 
     let mut wide = info(Some("Brno"));
     wide.asn = Some(u32::MAX);
-    upsert_ip_info(&client, &[("1.1.1.1".to_string(), wide)], Utc::now())
+    upsert_ip_info(&client, &[("1.1.1.1".to_string(), wide)], Timestamp::now())
         .await
         .unwrap();
 

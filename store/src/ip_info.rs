@@ -1,6 +1,6 @@
-use chrono::{DateTime, Utc};
 use clap::Parser;
 use collect::whois_service::{BearerToken, IpInfo, WhoisClient};
+use jiff::Timestamp;
 use log::{info, warn};
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -115,7 +115,7 @@ pub async fn select_stale_ips(
 pub async fn upsert_ip_info(
     psql_client: &Client,
     fetched: &[(String, IpInfo)],
-    fetched_at: DateTime<Utc>,
+    fetched_at: Timestamp,
 ) -> anyhow::Result<u64> {
     if fetched.is_empty() {
         return Ok(0);
@@ -154,7 +154,7 @@ pub async fn upsert_ip_info(
         .iter()
         .map(|(_, info)| info.coordinates.as_ref().map(|c| c.lon))
         .collect();
-    let fetched_ats: Vec<DateTime<Utc>> = vec![fetched_at; fetched.len()];
+    let fetched_ats: Vec<Timestamp> = vec![fetched_at; fetched.len()];
 
     Ok(psql_client
         .execute(
@@ -245,7 +245,7 @@ pub async fn store_ip_info(
         })
         .await?;
 
-        upserted += upsert_ip_info(psql_client, &fetched, Utc::now()).await?;
+        upserted += upsert_ip_info(psql_client, &fetched, Timestamp::now()).await?;
     }
 
     info!("Stored info about {upserted} IPs");

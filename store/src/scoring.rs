@@ -3,7 +3,7 @@ use crate::dto::{
     GlobalUnstakeHintRecord, ScoringRunRecord, UnstakeHint, UnstakeHintRecord, ValidatorScoreRecord,
 };
 use crate::vote_performance::load_vote_performance;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use rust_decimal::prelude::*;
 use std::collections::{HashMap, HashSet};
 use tokio_postgres::Client;
@@ -217,7 +217,7 @@ pub async fn load_all_scores(
                 target_stake_vemnde: row.get::<_, Decimal>("target_stake_vemnde").try_into()?,
                 target_stake_msol: row.get::<_, Decimal>("target_stake_msol").try_into()?,
                 scoring_run_id: row.get("scoring_run_id"),
-                created_at: row.get::<_, DateTime<Utc>>("created_at"),
+                created_at: row.get::<_, Timestamp>("created_at"),
             })
         }
 

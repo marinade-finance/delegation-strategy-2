@@ -1,8 +1,8 @@
 use crate::dto::{FeatureGateFloor, ReleaseRecord, SfdpFloor};
-use chrono::{DateTime, Utc};
 use clap::Parser;
 use collect::releases::{ReleaseEntry, ReleaseSource, ReleasesSnapshot};
 use collect::validator_version::ValidatorVersion;
+use jiff::Timestamp;
 use log::{info, warn};
 use rust_decimal::prelude::*;
 use std::collections::BTreeMap;
@@ -22,7 +22,7 @@ pub struct StoreReleasesParams {
 struct ReleaseRow {
     client_lineage: String,
     client_version: String,
-    released_at: Option<DateTime<Utc>>,
+    released_at: Option<Timestamp>,
     release_url: Option<String>,
     sfdp_floor_epoch: Option<Decimal>,
     feature_gate_epoch: Option<Decimal>,
@@ -57,10 +57,12 @@ pub async fn store_releases(
         snapshot.version
     );
 
-    let snapshot_created_at: DateTime<Utc> = snapshot.created_at.parse()?;
+    let snapshot_created_at: Timestamp =
+        crate::utils::parse_snapshot_created_at(&snapshot.created_at)?;
     info!(
-        "Loaded the snapshot of {} releases, created at {snapshot_created_at}",
-        snapshot.releases.len()
+        "Loaded the snapshot of {} releases, created at {}",
+        snapshot.releases.len(),
+        collect::timefmt::display_utc(snapshot_created_at)
     );
 
     // Split by what the entry fills, because each set of columns is upserted on its own and one
@@ -95,7 +97,7 @@ pub async fn store_releases(
 async fn upsert_availability(
     psql_client: &Client,
     rows: &BTreeMap<(String, String), ReleaseRow>,
-    written_at: DateTime<Utc>,
+    written_at: Timestamp,
 ) -> anyhow::Result<u64> {
     let records: Vec<_> = rows.values().collect();
     let mut total = 0;
@@ -103,11 +105,11 @@ async fn upsert_availability(
     for chunk in records.chunks(DEFAULT_CHUNK_SIZE) {
         let client_lineages: Vec<&str> = chunk.iter().map(|r| r.client_lineage.as_str()).collect();
         let client_versions: Vec<&str> = chunk.iter().map(|r| r.client_version.as_str()).collect();
-        let released_ats: Vec<Option<&DateTime<Utc>>> =
+        let released_ats: Vec<Option<&Timestamp>> =
             chunk.iter().map(|r| r.released_at.as_ref()).collect();
         let release_urls: Vec<Option<&str>> =
             chunk.iter().map(|r| r.release_url.as_deref()).collect();
-        let updated_ats: Vec<&DateTime<Utc>> = vec![&written_at; chunk.len()];
+        let updated_ats: Vec<&Timestamp> = vec![&written_at; chunk.len()];
         let created_ats = updated_ats.clone();
 
         total += psql_client
@@ -150,7 +152,7 @@ async fn upsert_availability(
 async fn upsert_floors(
     psql_client: &Client,
     rows: &BTreeMap<(String, String), ReleaseRow>,
-    written_at: DateTime<Utc>,
+    written_at: Timestamp,
 ) -> anyhow::Result<u64> {
     let records: Vec<_> = rows.values().collect();
     let mut total = 0;
@@ -160,7 +162,7 @@ async fn upsert_floors(
         let client_versions: Vec<&str> = chunk.iter().map(|r| r.client_version.as_str()).collect();
         let sfdp_floor_epochs: Vec<Option<&Decimal>> =
             chunk.iter().map(|r| r.sfdp_floor_epoch.as_ref()).collect();
-        let updated_ats: Vec<&DateTime<Utc>> = vec![&written_at; chunk.len()];
+        let updated_ats: Vec<&Timestamp> = vec![&written_at; chunk.len()];
         let created_ats = updated_ats.clone();
 
         total += psql_client
@@ -200,7 +202,7 @@ async fn upsert_floors(
 async fn upsert_feature_gates(
     psql_client: &Client,
     rows: &BTreeMap<(String, String), ReleaseRow>,
-    written_at: DateTime<Utc>,
+    written_at: Timestamp,
 ) -> anyhow::Result<u64> {
     let records: Vec<_> = rows.values().collect();
     let mut total = 0;
@@ -212,7 +214,7 @@ async fn upsert_feature_gates(
             .iter()
             .map(|r| r.feature_gate_epoch.as_ref())
             .collect();
-        let updated_ats: Vec<&DateTime<Utc>> = vec![&written_at; chunk.len()];
+        let updated_ats: Vec<&Timestamp> = vec![&written_at; chunk.len()];
         let created_ats = updated_ats.clone();
 
         total += psql_client

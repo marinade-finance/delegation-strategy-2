@@ -1,4 +1,3 @@
-use chrono::{DateTime, Utc};
 use clap::Parser;
 use collect::validators_performance::ValidatorsPerformanceSnapshot;
 use log::info;
@@ -34,7 +33,7 @@ pub async fn store_cluster_info(
                 &(Decimal::from(snapshot.epoch)),
                 &(Decimal::from(snapshot.epoch_slot)),
                 &(Decimal::from(snapshot.transaction_count)),
-                &snapshot.created_at.parse::<DateTime<Utc>>().unwrap(),
+                &crate::utils::parse_snapshot_created_at(&snapshot.created_at).unwrap(),
                 &snapshot.slots_per_year,
                 &snapshot.vat_minimum_balance.map(Decimal::from),
                 &snapshot.vat_lamports_per_epoch.map(Decimal::from),

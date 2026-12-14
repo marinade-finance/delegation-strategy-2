@@ -1,8 +1,8 @@
 mod common;
 
-use chrono::{DateTime, Duration, Utc};
 use clap::Parser;
 use common::{migrated_client, skip_without_database, stored_expected_take_rate};
+use jiff::{SignedDuration, Timestamp};
 use rust_decimal::Decimal;
 use std::collections::HashMap;
 use store::take_rates::{
@@ -24,8 +24,9 @@ fn approx(actual: Option<f64>, expected: f64, context: &str) {
     );
 }
 
-fn epoch_start(epoch: u64) -> DateTime<Utc> {
-    "2024-01-01T00:00:00Z".parse::<DateTime<Utc>>().unwrap() + Duration::days(2 * epoch as i64)
+fn epoch_start(epoch: u64) -> Timestamp {
+    "2024-01-01T00:00:00Z".parse::<Timestamp>().unwrap()
+        + SignedDuration::from_hours(24 * 2 * epoch as i64)
 }
 
 async fn insert_reward(client: &Client, vote_account: &str, epoch: u64, take_rate: f64) {
@@ -97,12 +98,7 @@ async fn insert_validator(
         .unwrap();
 }
 
-async fn insert_mev(
-    client: &Client,
-    epoch: u64,
-    mev_commission_bps: i32,
-    created_at: DateTime<Utc>,
-) {
+async fn insert_mev(client: &Client, epoch: u64, mev_commission_bps: i32, created_at: Timestamp) {
     client
         .execute(
             "INSERT INTO mev (vote_account, mev_commission, epoch_slot, epoch, created_at)
@@ -141,7 +137,7 @@ async fn insert_epoch(client: &Client, epoch: u64) {
             &[
                 &Decimal::from(epoch),
                 &epoch_start(epoch),
-                &(epoch_start(epoch) + Duration::days(2)),
+                &(epoch_start(epoch) + SignedDuration::from_hours(24 * 2)),
             ],
         )
         .await
@@ -223,7 +219,7 @@ async fn expected_take_rate_weights_each_epoch_by_its_own_commissions() {
 
     // 1001: all three commissions known.
     insert_validator(&client, 1001, Some(10), Some(10)).await;
-    insert_mev(&client, 1001, 800, Utc::now()).await;
+    insert_mev(&client, 1001, 800, Timestamp::now()).await;
     insert_priority_fee(&client, 1001, 2000).await;
 
     // 1002: no `mev` row, so the MEV share leaves the denominator.
@@ -232,20 +228,26 @@ async fn expected_take_rate_weights_each_epoch_by_its_own_commissions() {
 
     // 1003: no `jito_priority_fee` row, so every block reward counts as kept.
     insert_validator(&client, 1003, Some(10), Some(10)).await;
-    insert_mev(&client, 1003, 800, Utc::now()).await;
+    insert_mev(&client, 1003, 800, Timestamp::now()).await;
 
     // 1004: no `validators` row at all.
-    insert_mev(&client, 1004, 800, Utc::now()).await;
+    insert_mev(&client, 1004, 800, Timestamp::now()).await;
     insert_priority_fee(&client, 1004, 2000).await;
 
     // 1005: advertised 0 but the epoch was caught at 100.
     insert_validator(&client, 1005, Some(0), Some(100)).await;
-    insert_mev(&client, 1005, 0, Utc::now()).await;
+    insert_mev(&client, 1005, 0, Timestamp::now()).await;
 
     // 1006: two snapshots for the same epoch.
     insert_validator(&client, 1006, Some(10), Some(10)).await;
-    insert_mev(&client, 1006, 800, Utc::now() - Duration::hours(1)).await;
-    insert_mev(&client, 1006, 300, Utc::now()).await;
+    insert_mev(
+        &client,
+        1006,
+        800,
+        Timestamp::now() - SignedDuration::from_hours(1),
+    )
+    .await;
+    insert_mev(&client, 1006, 300, Timestamp::now()).await;
     insert_priority_fee(&client, 1006, 2000).await;
 
     refresh_expected_take_rates(&mut client, &Vec::from_iter(epochs.clone()))
@@ -301,7 +303,7 @@ async fn refresh_stores_each_rows_expected_take_rate_under_its_epochs_mix() {
     // Rewards components 90/4/6 make the epoch mix 0.90/0.04/0.06.
     insert_reward_components(&client, VOTE, 3001, 90, 4, 6).await;
     insert_validator(&client, 3001, Some(10), Some(10)).await;
-    insert_mev(&client, 3001, 800, Utc::now()).await;
+    insert_mev(&client, 3001, 800, Timestamp::now()).await;
     insert_priority_fee(&client, 3001, 2000).await;
 
     assert_eq!(
@@ -393,7 +395,7 @@ async fn backfill_refreshes_every_stored_epoch_from_the_given_one() {
     for epoch in [3001, 3002, 3003] {
         insert_reward_components(&client, VOTE, epoch, 90, 4, 6).await;
         insert_validator(&client, epoch, Some(10), Some(10)).await;
-        insert_mev(&client, epoch, 800, Utc::now()).await;
+        insert_mev(&client, epoch, 800, Timestamp::now()).await;
         insert_priority_fee(&client, epoch, 2000).await;
     }
 

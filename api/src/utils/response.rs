@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use log::error;
 use serde::Serialize;
 use store::validators_events::resolve_epoch_for_date;
@@ -27,7 +27,7 @@ pub fn response_error(status: StatusCode, message: String) -> WithStatus<Json> {
 pub async fn resolve_from_epoch(
     psql_client: &Client,
     query_from_epoch: Option<u64>,
-    query_from_date: Option<DateTime<Utc>>,
+    query_from_date: Option<Timestamp>,
 ) -> Result<Option<u64>, (StatusCode, String)> {
     match (query_from_epoch, query_from_date) {
         (Some(_), Some(_)) => Err((

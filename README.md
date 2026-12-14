@@ -24,6 +24,7 @@ ADMIN_AUTH_TOKEN=...
 ```
 
 ### Build
+The build fetches the private `marinade-finance/rust-common` repository over SSH, so it needs a GitHub key with read access to it.
 ```bash
 cargo build
 ```
