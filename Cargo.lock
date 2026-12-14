@@ -2974,7 +2974,7 @@ dependencies = [
 [[package]]
 name = "marinade-utils"
 version = "0.9.0"
-source = "git+ssh://git@github.com/marinade-finance/rust-common.git?rev=e13963b0aedc52f48e4e2dfe97dd824a6034935a#e13963b0aedc52f48e4e2dfe97dd824a6034935a"
+source = "git+https://github.com/marinade-finance/rust-common.git?rev=e13963b0aedc52f48e4e2dfe97dd824a6034935a#e13963b0aedc52f48e4e2dfe97dd824a6034935a"
 dependencies = [
  "jiff",
  "serde",
