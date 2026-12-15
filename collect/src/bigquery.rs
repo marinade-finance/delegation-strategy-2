@@ -4,7 +4,7 @@ use google_cloud_auth::credentials::{service_account, user_account, Credentials}
 use google_cloud_bigquery::client::BigQuery as BqClient;
 use log::info;
 
-pub(crate) const GOOGLE_BQ_PROJECT_ID: &str = "data-store-406413";
+pub const GOOGLE_BQ_PROJECT_ID: &str = "data-store-406413";
 
 /// The deployments hand the key over in this variable, not as a file. google-cloud-auth 1.x reads
 /// only `GOOGLE_APPLICATION_CREDENTIALS` (a path) and otherwise falls back to the GCE metadata
@@ -14,7 +14,7 @@ const CREDENTIALS_JSON_ENV: &str = "GOOGLE_APPLICATION_CREDENTIALS_JSON";
 /// The BigQuery client for every collector. A key in `GOOGLE_APPLICATION_CREDENTIALS_JSON` wins;
 /// without it the client takes Application Default Credentials (`GOOGLE_APPLICATION_CREDENTIALS`
 /// file, gcloud login), as local runs do.
-pub(crate) async fn create_bigquery_client() -> anyhow::Result<BqClient> {
+pub async fn create_bigquery_client() -> anyhow::Result<BqClient> {
     let builder = BqClient::builder().with_project_id(GOOGLE_BQ_PROJECT_ID);
     let builder = match std::env::var(CREDENTIALS_JSON_ENV) {
         Ok(raw) if !raw.trim().is_empty() => {
