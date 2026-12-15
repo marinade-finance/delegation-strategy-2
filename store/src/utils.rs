@@ -12,6 +12,7 @@ use crate::incidents::{
 };
 use crate::validators_jito::get_last_jito_info;
 use crate::vote_performance::load_vote_performance;
+use collect::bigquery::{create_bigquery_client, GOOGLE_BQ_PROJECT_ID};
 use collect::common::{with_bigquery_timeout, BIGQUERY_READ_TIMEOUT};
 use collect::take_rates::query_validator_rewards;
 use collect::validators_slot_times::SOURCE_EXTERNAL;
@@ -880,7 +881,6 @@ pub fn update_validators_ranks<T>(
     }
 }
 
-const GOOGLE_BQ_PROJECT_ID: &str = "data-store-406413";
 const GOOGLE_BQ_DATASET: &str = "mainnet_beta_stakes";
 const STAKES_TABLE: &str = "stakes";
 
@@ -895,10 +895,7 @@ pub async fn load_last_bigquery_epoch() -> anyhow::Result<Option<u64>> {
 }
 
 async fn read_last_bigquery_epoch() -> anyhow::Result<Option<u64>> {
-    let bq_client = BqClient::builder()
-        .with_project_id(GOOGLE_BQ_PROJECT_ID)
-        .build()
-        .await?;
+    let bq_client = create_bigquery_client().await?;
     let ds = format!("{GOOGLE_BQ_PROJECT_ID}.{GOOGLE_BQ_DATASET}");
     scalar_u64(
         &bq_client,
@@ -918,10 +915,7 @@ pub async fn load_latest_unique_delegators() -> anyhow::Result<HashMap<String, u
 }
 
 async fn read_latest_unique_delegators() -> anyhow::Result<HashMap<String, u64>> {
-    let bq_client = BqClient::builder()
-        .with_project_id(GOOGLE_BQ_PROJECT_ID)
-        .build()
-        .await?;
+    let bq_client = create_bigquery_client().await?;
 
     let project_table = format!("{GOOGLE_BQ_PROJECT_ID}.{GOOGLE_BQ_DATASET}.{STAKES_TABLE}");
 
@@ -994,10 +988,7 @@ pub async fn load_take_rates() -> anyhow::Result<TakeRates> {
 }
 
 async fn read_take_rates() -> anyhow::Result<TakeRates> {
-    let bq_client = BqClient::builder()
-        .with_project_id(GOOGLE_BQ_PROJECT_ID)
-        .build()
-        .await?;
+    let bq_client = create_bigquery_client().await?;
 
     let ds = format!("{GOOGLE_BQ_PROJECT_ID}.{GOOGLE_BQ_DATASET}");
 

@@ -1,3 +1,4 @@
+use crate::bigquery::{create_bigquery_client, GOOGLE_BQ_PROJECT_ID};
 use crate::common::{with_bigquery_timeout, BIGQUERY_READ_TIMEOUT};
 use anyhow::{bail, Context};
 use google_cloud_bigquery::client::BigQuery as BqClient;
@@ -11,19 +12,11 @@ use solana_sdk_ids::sysvar;
 use solana_slot_history::{self as slot_history, SlotHistory};
 use std::collections::{HashMap, HashSet};
 
-pub(crate) const GOOGLE_BQ_PROJECT_ID: &str = "data-store-406413";
 pub(crate) const MAINNET_BETA_GENESIS_HASH: &str = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
 pub(crate) const TESTNET_GENESIS_HASH: &str = "4uhcVJyU9pJkvQyS88uRDiswHXSCkY3zQawwpjk2NsNY";
 
 /// Vote account -> absolute slots it leads in the epoch.
 pub type VoteLeaderSlots = HashMap<String, Vec<Slot>>;
-
-pub(crate) async fn create_bigquery_client() -> anyhow::Result<BqClient> {
-    Ok(BqClient::builder()
-        .with_project_id(GOOGLE_BQ_PROJECT_ID)
-        .build()
-        .await?)
-}
 
 /// `None` while the ETL has not loaded the epoch yet.
 async fn query_vote_leader_slots(

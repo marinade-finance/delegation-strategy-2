@@ -1,3 +1,4 @@
+use crate::bigquery::{create_bigquery_client, GOOGLE_BQ_PROJECT_ID};
 use crate::{common::*, solana_service::solana_client_with_timeout};
 use anyhow::Context;
 use clap::Parser;
@@ -8,7 +9,6 @@ use serde_yaml;
 use solana_clock::Epoch;
 use std::time::Duration;
 
-const GOOGLE_BQ_PROJECT_ID: &str = "data-store-406413";
 const GOOGLE_BQ_DATASET: &str = "mainnet_beta_stakes";
 pub const PSR_SETTLEMENTS_TABLE: &str = "psr_settlements";
 
@@ -61,13 +61,6 @@ pub struct ValidatorSettlement {
     pub reason: String,
     pub meta: String,
     pub amount: i64,
-}
-
-async fn create_bigquery_client() -> anyhow::Result<BqClient> {
-    Ok(BqClient::builder()
-        .with_project_id(GOOGLE_BQ_PROJECT_ID)
-        .build()
-        .await?)
 }
 
 async fn query_validator_settlements(
