@@ -1,103 +1,54 @@
-use anyhow::{bail, Context};
+use anyhow::Context;
 use base64::{prelude::BASE64_STANDARD, Engine};
-use google_cloud_auth::credentials::{service_account, user_account, Credentials};
+use google_cloud_auth::credentials::{service_account, Credentials};
 use google_cloud_bigquery::client::BigQuery as BqClient;
-use log::info;
 
 pub const GOOGLE_BQ_PROJECT_ID: &str = "data-store-406413";
 
-/// The deployments hand the key over in this variable, not as a file. google-cloud-auth 1.x reads
-/// only `GOOGLE_APPLICATION_CREDENTIALS` (a path) and otherwise falls back to the GCE metadata
-/// server, which does not exist outside Google Cloud.
+/// The deployments pass the service-account key in this variable. google-cloud-auth 1.x does not
+/// read it: it takes only a key file from `GOOGLE_APPLICATION_CREDENTIALS`, else asks the GCE
+/// metadata server, which our cluster does not have.
 const CREDENTIALS_JSON_ENV: &str = "GOOGLE_APPLICATION_CREDENTIALS_JSON";
 
-/// The BigQuery client for every collector. A key in `GOOGLE_APPLICATION_CREDENTIALS_JSON` wins;
-/// without it the client takes Application Default Credentials (`GOOGLE_APPLICATION_CREDENTIALS`
-/// file, gcloud login), as local runs do.
+/// The key from `GOOGLE_APPLICATION_CREDENTIALS_JSON` when set, else Application Default Credentials.
 pub async fn create_bigquery_client() -> anyhow::Result<BqClient> {
-    let builder = BqClient::builder().with_project_id(GOOGLE_BQ_PROJECT_ID);
-    let builder = match std::env::var(CREDENTIALS_JSON_ENV) {
-        Ok(raw) if !raw.trim().is_empty() => {
-            info!("Authenticating to BigQuery with the key from {CREDENTIALS_JSON_ENV}");
-            builder.with_credentials(credentials_from_json_env(&raw)?)
-        }
-        _ => builder,
-    };
+    let mut builder = BqClient::builder().with_project_id(GOOGLE_BQ_PROJECT_ID);
+    if let Some(key) = std::env::var(CREDENTIALS_JSON_ENV)
+        .ok()
+        .filter(|k| !k.is_empty())
+    {
+        builder = builder.with_credentials(service_account_credentials(&key)?);
+    }
     Ok(builder.build().await?)
 }
 
-/// Accepts the key as raw JSON or base64-encoded JSON, as google-cloud-auth 0.17 did.
-fn credentials_from_json_env(raw: &str) -> anyhow::Result<Credentials> {
-    let raw = raw.trim();
-    let json = if raw.starts_with('{') {
-        raw.as_bytes().to_vec()
-    } else {
-        BASE64_STANDARD
-            .decode(raw)
-            .with_context(|| format!("{CREDENTIALS_JSON_ENV} is neither JSON nor base64"))?
-    };
-    let key: serde_json::Value = serde_json::from_slice(&json)
-        .with_context(|| format!("{CREDENTIALS_JSON_ENV} does not hold valid JSON"))?;
-    let credentials = match key.get("type").and_then(|t| t.as_str()) {
-        Some("service_account") => service_account::Builder::new(key).build(),
-        Some("authorized_user") => user_account::Builder::new(key).build(),
-        other => bail!("{CREDENTIALS_JSON_ENV} holds an unsupported credential type: {other:?}"),
-    };
-    credentials.with_context(|| format!("{CREDENTIALS_JSON_ENV} holds a malformed key"))
+/// Raw or base64-encoded JSON, both of which google-cloud-auth 0.17 accepted.
+fn service_account_credentials(key: &str) -> anyhow::Result<Credentials> {
+    let json = BASE64_STANDARD
+        .decode(key.trim())
+        .unwrap_or_else(|_| key.as_bytes().to_vec());
+    let key = serde_json::from_slice(&json)
+        .with_context(|| format!("{CREDENTIALS_JSON_ENV} is not JSON"))?;
+    service_account::Builder::new(key)
+        .build()
+        .with_context(|| format!("{CREDENTIALS_JSON_ENV} is not a service-account key"))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn service_account_key() -> String {
-        serde_json::json!({
-            "type": "service_account",
-            "client_email": "collector@test-project.iam.gserviceaccount.com",
-            "private_key_id": "test-private-key-id",
-            "private_key": "-----BEGIN PRIVATE KEY-----\nTEST\n-----END PRIVATE KEY-----\n",
-            "project_id": "test-project",
-        })
-        .to_string()
-    }
+    const KEY: &str = r#"{"type":"service_account","client_email":"c@p.iam.gserviceaccount.com","private_key_id":"id","private_key":"-----BEGIN PRIVATE KEY-----\nTEST\n-----END PRIVATE KEY-----\n","project_id":"p"}"#;
 
     #[tokio::test]
-    async fn reads_a_raw_json_service_account_key() {
-        credentials_from_json_env(&service_account_key()).unwrap();
-    }
-
-    #[tokio::test]
-    async fn reads_a_base64_service_account_key() {
-        credentials_from_json_env(&BASE64_STANDARD.encode(service_account_key())).unwrap();
-    }
-
-    #[tokio::test]
-    async fn reads_an_authorized_user_key() {
-        let key = serde_json::json!({
-            "type": "authorized_user",
-            "client_id": "test-client-id",
-            "client_secret": "test-client-secret",
-            "refresh_token": "test-refresh-token",
-        });
-        credentials_from_json_env(&key.to_string()).unwrap();
+    async fn reads_a_raw_or_base64_key() {
+        service_account_credentials(KEY).unwrap();
+        service_account_credentials(&BASE64_STANDARD.encode(KEY)).unwrap();
     }
 
     #[test]
-    fn rejects_an_unsupported_type() {
-        let err = credentials_from_json_env(r#"{"type":"external_account"}"#).unwrap_err();
-        assert!(
-            err.to_string().contains("unsupported credential type"),
-            "{err:#}"
-        );
-    }
-
-    #[test]
-    fn rejects_garbage() {
-        credentials_from_json_env("not a key!").unwrap_err();
-    }
-
-    #[test]
-    fn rejects_a_service_account_key_missing_fields() {
-        credentials_from_json_env(r#"{"type":"service_account"}"#).unwrap_err();
+    fn rejects_what_is_not_a_service_account_key() {
+        service_account_credentials("not a key!").unwrap_err();
+        service_account_credentials(r#"{"type":"service_account"}"#).unwrap_err();
     }
 }
