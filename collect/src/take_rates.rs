@@ -1,3 +1,4 @@
+use crate::bigquery::{create_bigquery_client, GOOGLE_BQ_PROJECT_ID};
 use crate::{common::*, solana_service::solana_client_with_timeout};
 use anyhow::Context;
 use clap::Parser;
@@ -8,7 +9,6 @@ use serde_yaml;
 use solana_clock::Epoch;
 use std::time::Duration;
 
-const GOOGLE_BQ_PROJECT_ID: &str = "data-store-406413";
 const GOOGLE_BQ_DATASET: &str = "mainnet_beta_stakes";
 
 #[derive(Debug, Parser)]
@@ -61,13 +61,6 @@ pub struct ValidatorEpochRewards {
     pub inflation_rewards: u64,
     pub mev_rewards: u64,
     pub block_rewards: u64,
-}
-
-async fn create_bigquery_client() -> anyhow::Result<BqClient> {
-    Ok(BqClient::builder()
-        .with_project_id(GOOGLE_BQ_PROJECT_ID)
-        .build()
-        .await?)
 }
 
 /// Per-(vote_account, epoch) realized reward split, computed from the BigQuery reward tables, for

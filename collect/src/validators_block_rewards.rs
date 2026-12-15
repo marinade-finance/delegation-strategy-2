@@ -1,3 +1,4 @@
+use crate::bigquery::{create_bigquery_client, GOOGLE_BQ_PROJECT_ID};
 use crate::{common::*, solana_service::solana_client_with_timeout};
 use anyhow::Context;
 use clap::Parser;
@@ -9,7 +10,6 @@ use solana_clock::Epoch;
 use std::time::Duration;
 
 // BigQuery table name to store block rewards data
-const GOOGLE_BQ_PROJECT_ID: &str = "data-store-406413";
 const GOOGLE_BQ_DATASET: &str = "mainnet_beta_stakes";
 pub const BLOCK_REWARDS_TABLE: &str = "rewards_validators_blocks";
 
@@ -72,13 +72,6 @@ pub struct ValidatorBlockRewards {
     pub node_account: String,
     pub authorized_voter: String,
     pub amount: u64,
-}
-
-async fn create_bigquery_client() -> anyhow::Result<BqClient> {
-    Ok(BqClient::builder()
-        .with_project_id(GOOGLE_BQ_PROJECT_ID)
-        .build()
-        .await?)
 }
 
 async fn query_validator_block_rewards(

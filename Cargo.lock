@@ -1061,11 +1061,13 @@ version = "0.1.0"
 dependencies = [
  "anchor-lang",
  "anyhow",
+ "base64 0.22.1",
  "bincode",
  "bs58",
  "clap",
  "ds-csv",
  "env_logger",
+ "google-cloud-auth",
  "google-cloud-bigquery",
  "jiff",
  "jito-priority-fee-distribution",

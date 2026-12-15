@@ -1,5 +1,6 @@
+use crate::bigquery::{create_bigquery_client, GOOGLE_BQ_PROJECT_ID};
 use crate::common::{with_bigquery_timeout, CommonParams, BIGQUERY_READ_TIMEOUT};
-use crate::leader_schedule::{bigquery_dataset, create_bigquery_client, GOOGLE_BQ_PROJECT_ID};
+use crate::leader_schedule::bigquery_dataset;
 use crate::slot_params::is_known_vat_lamports;
 use crate::solana_service::{is_alpenglow_active, solana_client_with_timeout};
 use anyhow::{bail, Context};
